@@ -1,0 +1,120 @@
+# %%
+import argparse
+from sklearn.metrics import accuracy_score
+from datetime import datetime
+
+
+parser = argparse.ArgumentParser(description="Training NN with different precisions")
+parser.add_argument(
+    "-FP",
+    type=int,
+    metavar="FPsize",
+    default=32,
+    help="Size of floating-point, default is 32",
+)
+parser.add_argument(
+    "-B", type=int, metavar="BatchSize", default=16, help="Batch size, default is 10"
+)
+parser.add_argument(
+    "-E", type=int, metavar="EpochSize", default=30, help="Epoch size, default is 30"
+)
+parser.add_argument(
+    "-lr",
+    type=float,
+    metavar="LearningRate",
+    default=0.1,
+    help="learning rate, default is 0.1",
+)
+
+args, unknown = parser.parse_known_args()
+
+print("input args:")
+print(args)
+
+import numpy as np
+import cupy as cp
+
+import libs.NN as NN
+
+NN.method_type = "normal"
+
+
+if args.FP == 32:
+    NN.data_type = cp.float32
+elif args.FP == 16:
+    NN.data_type = cp.float16
+else:
+    raise RuntimeError("> Only 16 or 32 bit floating point is supported by cupy")
+
+NN.init()
+
+batch_size = args.B
+epoch_size = args.E
+lr = args.lr
+
+# %%
+import libs.UTIL as util  # util should be loaded after NN.init() to use the correct data_type
+
+# tr_x, tr_y, ts_x, ts_y = util.load_torchFashionMnist()
+tr_x, tr_y, ts_x, ts_y = util.load_torchMnist()
+
+# %%
+# loss = NN.MSEloss(10)
+loss = NN.CrossEntropyloss()
+l1_size = 800
+l2_size = 300
+
+# %%
+sequential = [
+    NN.Linear(batch_size, 784, l1_size),
+    NN.Sigmoid(batch_size, l1_size),
+    NN.Linear(batch_size, l1_size, l2_size),
+    NN.Sigmoid(batch_size, l2_size),
+    NN.Linear(batch_size, l2_size, 10),
+    NN.Sigmoid(batch_size, 10),
+]
+
+
+# %%
+def Eval(ts_y, ts_x):
+    def predict(X):
+        total = cp.zeros((X.shape[0], 10), dtype=NN.data_type)
+        for i in range(X.shape[0] // batch_size):
+            X0 = X[i * batch_size : (i + 1) * batch_size]
+            for Layer in sequential:
+                X0 = Layer.Forward(X0)
+            total[i * batch_size : (i + 1) * batch_size] = X0
+        return total
+
+    pd = predict(ts_x)
+    pdinx = pd.get().argmax(axis=1)
+    return f"Accuracy_score: {accuracy_score(ts_y, pdinx):.4f}"
+
+
+# %%
+start_time = datetime.now()
+print("[INFO]  Train started!\t", start_time)
+
+for ep in range(epoch_size):
+    for i in range(tr_x.shape[0] // batch_size):
+        X = tr_x[i * batch_size : (i + 1) * batch_size]
+        Y = tr_y[i * batch_size : (i + 1) * batch_size]
+
+        for Layer in sequential:
+            X = Layer.Forward(X)
+
+        dY = loss.Backward(X, Y)
+
+        for Layer in reversed(sequential):
+            dY = Layer.Backward(dY)
+
+        for Layer in sequential:
+            Layer.Update(lr=lr)
+
+    if ep % 1 == 0:
+        print(f"[{ep:02}] -> {Eval(ts_y,ts_x)} / mini-batch loss: {loss.LossVal:.4f}")
+
+time_elapsed = datetime.now() - start_time
+print("[INFO]  Train finished!\t", datetime.now(), "\t Run time: ", time_elapsed)
+
+# %%
