@@ -6,11 +6,18 @@ from datetime import datetime
 
 parser = argparse.ArgumentParser(description="Training NN with different precisions")
 parser.add_argument(
-    "-FP",
-    type=int,
-    metavar="FPsize",
-    default=32,
-    help="Size of floating-point, default is 32",
+    "-M",
+    type=str,
+    metavar="MethodType",
+    choices=[
+        "normal32",
+        "normal16",
+        "semiMul32",
+        "semiMul16",
+        "semiMul8",
+    ],
+    default="normal32",
+    help="method type",
 )
 parser.add_argument(
     "-B", type=int, metavar="BatchSize", default=16, help="Batch size, default is 10"
@@ -36,15 +43,20 @@ import cupy as cp
 
 import libs.NN as NN
 
-NN.method_type = "normal"
+NN.method_type = args.M
+# NN.method_type = "normal32"
+# NN.method_type = "normal16"
+# NN.method_type = "semiMul32"
+# NN.method_type = "semiMul16"
+NN.method_type = "semiMul8"
 
-
-if args.FP == 32:
+if NN.method_type in ("normal32", "semiMul32"):
     NN.data_type = cp.float32
-elif args.FP == 16:
+elif NN.method_type in ("normal16", "semiMul16", "semiMul8"):
     NN.data_type = cp.float16
 else:
     raise RuntimeError("> Only 16 or 32 bit floating point is supported by cupy")
+
 
 NN.init()
 
@@ -59,8 +71,8 @@ import libs.UTIL as util  # util should be loaded after NN.init() to use the cor
 tr_x, tr_y, ts_x, ts_y = util.load_torchMnist()
 
 # %%
-# loss = NN.MSEloss(10)
-loss = NN.CrossEntropyloss()
+loss = NN.MSEloss(10)
+# loss = NN.CrossEntropyloss()
 l1_size = 800
 l2_size = 300
 
