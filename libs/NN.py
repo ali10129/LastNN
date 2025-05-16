@@ -48,38 +48,25 @@ def init():
             cp.multiply(scalar, A, out=Out)
             type_checker(Out)
 
-    elif (
-        method_type == "semiMul32"
-        or method_type == "semiMul16"
-        or method_type == "semiMul8"
-    ):
-        if method_type == "semiMul32":
-            print(f"\n********* semiMUL METHOD (FP32) *******\n")
-            kers = ["semiMAC", "semiHadamard", "semiHadamardScalar"]
-            raw_mod = cp.RawModule(
-                code=semiMul.semiMul32,
-                name_expressions=kers,
-                options=__nvcc_options,
-            )
-        elif method_type == "semiMul16":
-            print(f"\n********* semiMUL METHOD (FP16) *******\n")
-            kers = ["semiMAC", "semiHadamard", "semiHadamardScalar"]
-            raw_mod = cp.RawModule(
-                code=semiMul.semiMul16,
-                name_expressions=kers,
-                options=__nvcc_options,
-            )
-        elif method_type == "semiMul8":
-            print(f"\n********* semiMUL METHOD (FP8) *******\n")
-            kers = ["semiMAC", "semiHadamard", "semiHadamardScalar"]
-            raw_mod = cp.RawModule(
-                code=semiMul.semiMul8,
-                name_expressions=kers,
-                options=__nvcc_options,
-            )
-        semiMAC = raw_mod.get_function(kers[0])
-        semiHadamard = raw_mod.get_function(kers[1])
-        semiHadamardScalar = raw_mod.get_function(kers[2])
+    elif method_type in ("semiMul32", "semiMul16", "semiMul8"):
+        dtype_map = {
+            "semiMul32": ("FP32", semiMul.semiMul32),
+            "semiMul16": ("FP16", semiMul.semiMul16),
+            "semiMul8": ("FP8", semiMul.semiMul8),
+        }
+
+        dtype_label, code_obj = dtype_map[method_type]
+        print(f"\n********* semiMUL METHOD ({dtype_label}) *******\n")
+
+        kers = ["semiMAC", "semiHadamard", "semiHadamardScalar"]
+        raw_mod = cp.RawModule(
+            code=code_obj,
+            name_expressions=kers,
+            options=__nvcc_options,
+        )
+        semiMAC = raw_mod.get_function("semiMAC")
+        semiHadamard = raw_mod.get_function("semiHadamard")
+        semiHadamardScalar = raw_mod.get_function("semiHadamardScalar")
 
         TILE_DIM = 16
 
