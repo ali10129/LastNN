@@ -9,7 +9,7 @@ rng = cp.random.default_rng(1)
 
 ##############################################################################
 global method_type
-method_type = "normal"
+method_type = "normal32"
 
 global data_type
 data_type = cp.float32
@@ -25,8 +25,8 @@ def type_checker(*args):
 
 def init():
     global iDOTmm, iHADmm, iHADsm, iADDmm
-    if method_type == "normal":
-        print(f"\n*** NORMAL MULTIPLICATION METHOD ({data_type.__name__}) ***\n")
+    if method_type in ("normal32", "normal16"):
+        print(f"\n*** {method_type} {data_type.__name__} MULTIPLICATION METHOD  ***\n")
 
         def iDOTmm(A, B, Out):
             type_checker(A, B)
