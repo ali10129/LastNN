@@ -8,8 +8,8 @@ extern "C" __inline__ __device__ float semiMul(float a, float b)
 
     unsigned int d3 = 0;
 
-    unsigned short ed1 = (d1) >> 23;
-    unsigned short ed2 = (d2) >> 23;
+    unsigned short ed1 = ((d1 >> 23) & 0xFFu);
+    unsigned short ed2 = ((d2 >> 23) & 0xFFu);
 
     bool underflow = (ed1 == 0) | (ed2 == 0) | ((ed1 + ed2) <= 127u);
     bool overflow = ((ed1 + ed2) >= (255u + 127u));
