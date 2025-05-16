@@ -5,4 +5,4 @@ with open("./libs/semiMul16.cu", "r") as cuda_file:
     semiMul16  = cuda_file.read()
 
 with open("./libs/semiMul8.cu", "r") as cuda_file:
-    semiMAC8  = cuda_file.read()
+    semiMul8  = cuda_file.read()
