@@ -71,8 +71,10 @@ import libs.UTIL as util  # util should be loaded after NN.init() to use the cor
 tr_x, tr_y, ts_x, ts_y = util.load_torchMnist()
 
 # %%
-loss = NN.MSEloss(10)
-# loss = NN.CrossEntropyloss()
+
+### comment out last layer sigmoid if using CEL
+# loss = NN.MSEloss(10)
+loss = NN.CrossEntropyloss()
 l1_size = 800
 l2_size = 300
 
@@ -83,7 +85,7 @@ sequential = [
     NN.Linear(batch_size, l1_size, l2_size),
     NN.Sigmoid(batch_size, l2_size),
     NN.Linear(batch_size, l2_size, 10),
-    NN.Sigmoid(batch_size, 10),
+    # NN.Sigmoid(batch_size, 10),
 ]
 
 
