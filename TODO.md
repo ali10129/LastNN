@@ -6,3 +6,4 @@
   - [ ] test with other methods
 - [ ] fix $\infin$ problem in `CEL`
 - [ ] look for alternatives for `CEL` such as *SparseMax*
+  - [ ] further test *SparseMax*
