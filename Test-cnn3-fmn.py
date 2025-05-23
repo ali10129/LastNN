@@ -29,7 +29,7 @@ parser.add_argument(
     "-lr",
     type=float,
     metavar="LearningRate",
-    default=0.1,
+    default=0.001,
     help="learning rate, default is 0.1",
 )
 
@@ -45,10 +45,10 @@ import libs.NN as NN
 
 NN.method_type = args.M
 # NN.method_type = "normal32"
-NN.method_type = "normal16"
+# NN.method_type = "normal16"
 # NN.method_type = "semiMul32"
 # NN.method_type = "semiMul16"
-# NN.method_type = "semiMul8"
+NN.method_type = "semiMul8"
 
 if NN.method_type in ("normal32", "semiMul32"):
     NN.data_type = cp.float32
@@ -70,9 +70,10 @@ tr_x, tr_y, ts_x, ts_y = util.load_torchFashionMnist()
 
 # %%
 
-### comment out last layer sigmoid if using CEL
+
 # loss = NN.MSEloss(10)
-loss = NN.CrossEntropyloss()
+# loss = NN.CrossEntropyloss()
+loss = NN.SparseMaxloss()
 
 ch1 = 20
 ch2 = 5
@@ -85,7 +86,7 @@ sequential = [
     NN.Reshape((batch_size, ch2, 22, 22), (batch_size, ch2 * 22 * 22)),
     NN.Sigmoid(batch_size, ch2 * 22 * 22),
     NN.Linear(batch_size, ch2 * 22 * 22, 10),
-    # NN.Sigmoid(batch_size, 10),
+    NN.Sigmoid(batch_size, 10),
 ]
 
 

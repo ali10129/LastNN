@@ -74,7 +74,8 @@ tr_x, tr_y, ts_x, ts_y = util.load_torchMnist()
 
 ### comment out last layer sigmoid if using CEL
 # loss = NN.MSEloss(10)
-loss = NN.CrossEntropyloss()
+# loss = NN.CrossEntropyloss()
+loss = NN.SparseMaxloss()
 l1_size = 800
 l2_size = 300
 
