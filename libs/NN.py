@@ -454,7 +454,7 @@ class CrossEntropyloss:
         grad = p
         grad[list(range(m)), Y] -= 1
         grad = grad / m
-        grad = cp.clip(grad, -1e10, 1e10)
+        grad = cp.clip(grad, -1e2, 1e2)
         return grad.astype(data_type)
 
 
