@@ -458,6 +458,48 @@ class CrossEntropyloss:
         return grad.astype(data_type)
 
 
+class SparseMaxloss:
+    def __init__(self):
+        self.LossVal = 0
+
+    @staticmethod
+    def sparsemax(z):
+        """Sparsemax activation function (forward pass)."""
+        z = z - cp.max(z, axis=-1, keepdims=True)  # numerical stability
+        z_sorted = cp.sort(z, axis=-1)[..., ::-1]  # sort descending
+
+        k = cp.arange(1, z.shape[1] + 1, dtype=z.dtype)
+        z_cumsum = cp.cumsum(z_sorted, axis=1)
+        bound = 1 + k * z_sorted
+        is_gt = bound > z_cumsum
+
+        k_max = cp.clip(is_gt.sum(axis=-1), a_min=1, a_max=None).astype(int)
+        tau = (z_cumsum[cp.arange(z.shape[0]), k_max - 1] - 1) / k_max
+
+        output = cp.clip(z - tau[:, cp.newaxis], a_min=0, a_max=None)
+        return output
+
+    def calcloss(self, logits, labels):
+        """Sparsemax loss forward pass. `labels` are class indices."""
+        probs = SparseMaxloss.sparsemax(logits)
+        one_hot = OneHot(labels, logits.shape[1])
+        self.LossVal = 0.5 * cp.sum((probs - one_hot) ** 2, axis=1)
+        return self.LossVal
+
+    def Backward(self, logits, labels):
+        """Sparsemax loss backward pass (gradient w.r.t. logits)."""
+        probs = self.sparsemax(logits)
+        one_hot = OneHot(labels, logits.shape[1])
+        support = (probs >= 0).astype(data_type)
+
+        v = probs - one_hot
+        mean_v = cp.sum(v * support, axis=1, keepdims=True) / cp.sum(
+            support, axis=1, keepdims=True
+        )
+        grad = support * (v - mean_v)
+        return grad.astype(data_type)
+
+
 ########################################################################
 
 
