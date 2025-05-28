@@ -7,3 +7,9 @@
   - [x] further test *SparseMax*
     - It works almost similar
 - [ ] fix $\infin$ problem in `CEL` or probablily in *SparseMax*
+  - [ ] `CEL` has some problems with large batch sizes (e.g., 128)
+          but *SparseMax* works fine.  
+          Also, *SparseMax* needs small `lr` values compared to `CEL`
+
+  - [ ] test to see what happens if we map $\infin \rightarrow 0$ inside `semiMul`
+- [ ] implement `semiMAC`
