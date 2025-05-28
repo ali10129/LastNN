@@ -7,6 +7,10 @@ __nvcc_options = ("--std=c++11",)
 rng = cp.random.default_rng(1)
 
 
+ITALIC = "\033[3m"
+RED = "\033[31m"
+RESET = "\033[0m"
+
 ##############################################################################
 global method_type
 method_type = "normal32"
@@ -26,7 +30,9 @@ def type_checker(*args):
 def init():
     global iDOTmm, iHADmm, iHADsm, iADDmm
     if method_type in ("normal32", "normal16"):
-        print(f"\n*** {method_type} ({data_type.__name__}) MULTIPLICATION METHOD  ***\n")
+        print(
+            f"\n*** {method_type} ({data_type.__name__}) MULTIPLICATION METHOD  ***\n"
+        )
 
         def iDOTmm(A, B, Out):
             type_checker(A, B)
@@ -410,34 +416,32 @@ def OneHot(labels, Category):
 
 class MSEloss:
     def __init__(self, ClassSize):
+        print(f"{ITALIC}{RED}{self.__class__.__name__}{RESET}")
         self.ClassSize = ClassSize
-        self.LossVal = 0
+        self.__LossVal = 0
 
-    def calcloss(self, Y_pred, Y):
-        ttt = Y_pred - OneHot(Y, self.ClassSize)
-        tmp = Y_pred.copy()
-        iHADmm(ttt, ttt, tmp)
-        return 0.5 * cp.sum(tmp) / Y.size
+    def __call__(self) -> float:
+        res = self.__LossVal
+        self.__LossVal = 0
+        return res
 
     def Backward(self, Y_pred, Y):
         ttt = Y_pred - OneHot(Y, self.ClassSize)
         tmp = Y_pred.copy()
         iHADmm(ttt, ttt, tmp)
-        self.LossVal = 0.5 * cp.sum(tmp) / Y.size
+        self.__LossVal = max(0.5 * cp.sum(tmp) / Y.size, self.__LossVal)
         return ttt / Y.size
 
 
 class CrossEntropyloss:
     def __init__(self):
-        self.LossVal = 0
+        print(f"[INFO]\t{ITALIC}{RED}{self.__class__.__name__}{RESET}")
+        self.__LossVal = 0
 
-    def calcloss(self, Y_pred, Y):
-        m = Y_pred.shape[0]
-        eX = cp.exp(Y_pred - cp.max(Y_pred, axis=1, keepdims=True))
-        p = eX / eX.sum(axis=1, keepdims=True)
-        log_likelihood = -cp.log(p[list(range(m)), Y])
-        self.LossVal = cp.sum(log_likelihood) / m
-        return self.LossVal
+    def __call__(self) -> float:
+        res = self.__LossVal
+        self.__LossVal = 0
+        return res
 
     def Backward(self, Y_pred, Y):
         """
@@ -450,17 +454,23 @@ class CrossEntropyloss:
         eX = cp.exp(Y_pred - cp.max(Y_pred, axis=1, keepdims=True))
         p = eX / eX.sum(axis=1, keepdims=True)
         log_likelihood = -cp.log(p[list(range(m)), Y])
-        self.LossVal = cp.sum(log_likelihood) / m
+        self.__LossVal = max(cp.sum(log_likelihood) / m, self.__LossVal)
         grad = p
         grad[list(range(m)), Y] -= 1
         grad = grad / m
-        grad = cp.clip(grad, -1e2, 1e2)
+        grad = cp.clip(grad, -1e10, 1e10)
         return grad.astype(data_type)
 
 
 class SparseMaxloss:
     def __init__(self):
-        self.LossVal = 0
+        print(f"[INFO]\t{ITALIC}{RED}{self.__class__.__name__}{RESET}")
+        self.__LossVal = 0
+
+    def __call__(self) -> float:
+        res = self.__LossVal
+        self.__LossVal = 0
+        return res
 
     @staticmethod
     def sparsemax(z):
@@ -479,16 +489,9 @@ class SparseMaxloss:
         output = cp.clip(z - tau[:, cp.newaxis], a_min=0, a_max=None)
         return output
 
-    def calcloss(self, logits, labels):
-        """Sparsemax loss forward pass. `labels` are class indices."""
-        probs = SparseMaxloss.sparsemax(logits)
-        one_hot = OneHot(labels, logits.shape[1])
-        self.LossVal = 0.5 * cp.sum((probs - one_hot) ** 2, axis=1)
-        return self.LossVal
-
     def Backward(self, logits, labels):
         """Sparsemax loss backward pass (gradient w.r.t. logits)."""
-        probs = self.sparsemax(logits)
+        probs = SparseMaxloss.sparsemax(logits)
         one_hot = OneHot(labels, logits.shape[1])
         support = (probs >= 0).astype(data_type)
 
@@ -496,6 +499,7 @@ class SparseMaxloss:
         mean_v = cp.sum(v * support, axis=1, keepdims=True) / cp.sum(
             support, axis=1, keepdims=True
         )
+        self.__LossVal = max(mean_v.max(), self.__LossVal)
         grad = support * (v - mean_v)
         return grad.astype(data_type)
 
