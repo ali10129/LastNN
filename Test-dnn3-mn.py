@@ -67,15 +67,15 @@ lr = args.lr
 # %%
 import libs.UTIL as util  # util should be loaded after NN.init() to use the correct data_type
 
-# tr_x, tr_y, ts_x, ts_y = util.load_torchFashionMnist()
-tr_x, tr_y, ts_x, ts_y = util.load_torchMnist()
+tr_x, tr_y, ts_x, ts_y = util.load_torchFashionMnist()
+# tr_x, tr_y, ts_x, ts_y = util.load_torchMnist()
 
 # %%
 
 ### comment out last layer sigmoid if using CEL
 # loss = NN.MSEloss(10)
-# loss = NN.CrossEntropyloss()
-loss = NN.SparseMaxloss()
+loss = NN.CrossEntropyloss()
+# loss = NN.SparseMaxloss()
 l1_size = 800
 l2_size = 300
 
@@ -127,7 +127,7 @@ for ep in range(epoch_size):
             Layer.Update(lr=lr)
 
     if ep % 1 == 0:
-        print(f"[{ep:02}] -> {Eval(ts_y,ts_x)} / mini-batch loss: {loss.LossVal:.4f}")
+        print(f"[{ep:02}] -> {Eval(ts_y,ts_x)} / max mini-batch loss: {loss():.4f}")
 
 time_elapsed = datetime.now() - start_time
 print("[INFO]  Train finished!\t", datetime.now(), "\t Run time: ", time_elapsed)

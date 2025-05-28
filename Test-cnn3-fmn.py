@@ -20,7 +20,7 @@ parser.add_argument(
     help="method type",
 )
 parser.add_argument(
-    "-B", type=int, metavar="BatchSize", default=128, help="Batch size, default is 10"
+    "-B", type=int, metavar="BatchSize", default=32, help="Batch size, default is 10"
 )
 parser.add_argument(
     "-E", type=int, metavar="EpochSize", default=30, help="Epoch size, default is 30"
@@ -127,7 +127,7 @@ for ep in range(epoch_size):
             Layer.Update(lr=lr)
 
     if ep % 1 == 0:
-        print(f"[{ep:02}] -> {Eval(ts_y,ts_x)} / mini-batch loss: {loss.LossVal:.4f}")
+        print(f"[{ep:02}] -> {Eval(ts_y,ts_x)} / max mini-batch loss: {loss():.4f}")
 
 time_elapsed = datetime.now() - start_time
 print("[INFO]  Train finished!\t", datetime.now(), "\t Run time: ", time_elapsed)
