@@ -12,4 +12,7 @@
           Also, *SparseMax* needs small `lr` values compared to `CEL`
 
   - [ ] test to see what happens if we map $\infin \rightarrow 0$ inside `semiMul`
-- [ ] implement `semiMAC`
+- [x] implement `semiMAC`
+  - for now: `semiMAC8` is equal to `semiMul8`
+  - **remember** that in `semiAdd()`: $\infin \rightarrow 0$
+  - [ ] replace `__hadd()` with `semiAdd()` and test the effect
