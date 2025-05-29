@@ -15,6 +15,7 @@ parser.add_argument(
         "semiMul32",
         "semiMul16",
         "semiMul8",
+        "semiMAC8",
     ],
     default="normal32",
     help="method type",
@@ -29,7 +30,7 @@ parser.add_argument(
     "-lr",
     type=float,
     metavar="LearningRate",
-    default=0.1,
+    default=2**-4,
     help="learning rate, default is 0.1",
 )
 
@@ -48,11 +49,12 @@ NN.method_type = args.M
 # NN.method_type = "normal16"
 # NN.method_type = "semiMul32"
 # NN.method_type = "semiMul16"
-NN.method_type = "semiMul8"
+# NN.method_type = "semiMul8"
+NN.method_type = "semiMAC8"
 
 if NN.method_type in ("normal32", "semiMul32"):
     NN.data_type = cp.float32
-elif NN.method_type in ("normal16", "semiMul16", "semiMul8"):
+elif NN.method_type in ("normal16", "semiMul16", "semiMul8", "semiMAC8"):
     NN.data_type = cp.float16
 else:
     raise RuntimeError("> Only 16 or 32 bit floating point is supported by cupy")
@@ -67,15 +69,15 @@ lr = args.lr
 # %%
 import libs.UTIL as util  # util should be loaded after NN.init() to use the correct data_type
 
-tr_x, tr_y, ts_x, ts_y = util.load_torchFashionMnist()
-# tr_x, tr_y, ts_x, ts_y = util.load_torchMnist()
+# tr_x, tr_y, ts_x, ts_y = util.load_torchFashionMnist()
+tr_x, tr_y, ts_x, ts_y = util.load_torchMnist()
 
 # %%
 
 ### comment out last layer sigmoid if using CEL
 # loss = NN.MSEloss(10)
-loss = NN.CrossEntropyloss()
-# loss = NN.SparseMaxloss()
+# loss = NN.CrossEntropyloss()
+loss = NN.SparseMaxloss()
 l1_size = 800
 l2_size = 300
 
