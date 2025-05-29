@@ -20,9 +20,9 @@ extern "C" __inline__ __device__ __half semiAdd(__half a, __half b)
         return a;
 
     if (ed1 == 0x1f)
-        return a;
+        return 0;
     if (ed2 == 0x1f)
-        return b;
+        return 0;
 
     signed char diff = ed1 - ed2;
 
@@ -75,12 +75,34 @@ extern "C" __inline__ __device__ __half semiAdd(__half a, __half b)
 ///////////////////////////////////////////////////////////////////////////////
 extern "C" __global__ void semiAddmm(__half *A, __half *B, __half *C, int H, int W)
 {
-    int row = blockIdx.y * blockDim.y + threadIdx.y;
-    int col = blockIdx.x * blockDim.x + threadIdx.x;
-
-    if (row < H && col < W)
+    int row = (blockIdx.y * blockDim.y) + threadIdx.y;
+    int col = (blockIdx.x * blockDim.x) + threadIdx.x;
+    int idx = (row * W) + col;
+    if ((row < H) && (col < W))
     {
-        C[row * W + col] = semiAdd(A[row * W + col], B[row * W + col]);
+        C[idx] = __hadd(A[idx], B[idx]);
+    }
+}
+///////////////////////////////////////////////////////////////////////////////
+extern "C" __global__ void semiAddmv(__half *A, __half *B, __half *C, int H, int W)
+{
+    int row = (blockIdx.y * blockDim.y) + threadIdx.y;
+    int col = (blockIdx.x * blockDim.x) + threadIdx.x;
+    int idx = (row * W) + col;
+    if ((row < H) && (col < W))
+    {
+        C[idx] = __hadd(A[idx], B[col]);
+    }
+}
+///////////////////////////////////////////////////////////////////////////////
+extern "C" __global__ void semiAddvm(__half *A, __half *B, __half *C, int H, int W)
+{
+    int row = (blockIdx.y * blockDim.y) + threadIdx.y;
+    int col = (blockIdx.x * blockDim.x) + threadIdx.x;
+    int idx = (row * W) + col;
+    if ((row < H) && (col < W))
+    {
+        C[row] = __hadd(A[row], B[idx]);
     }
 }
 ///////////////////////////////////////////////////////////////////////////////
@@ -100,7 +122,9 @@ extern "C" __inline__ __device__ __half semiMul(__half a, __half b)
     if (underflow)
         d3 = 0;
     else if (overflow)
+    {
         d3 = ((d1 ^ d2) | (31u << 10)) & ((32u + 31u) << 10);
+    }
     else
         d3 = (d1 + d2) - (15 << 10);
 
@@ -111,10 +135,11 @@ extern "C" __global__ void semiHadamardScalar(__half Scaler, __half *A, __half *
 {
     int row = (blockIdx.y * blockDim.y) + threadIdx.y;
     int col = (blockIdx.x * blockDim.x) + threadIdx.x;
+    int idx = (row * W) + col;
 
     if ((row < H) && (col < W))
     {
-        Out[(row * W) + col] = semiMul(Scaler, A[(row * W) + col]);
+        Out[idx] = semiMul(Scaler, A[idx]);
     }
 }
 ////////////////////////////////////////////////////////////////////////////
@@ -122,10 +147,11 @@ extern "C" __global__ void semiHadamard(__half *A, __half *B, __half *C, int H, 
 {
     int row = (blockIdx.y * blockDim.y) + threadIdx.y;
     int col = (blockIdx.x * blockDim.x) + threadIdx.x;
+    int idx = (row * W) + col;
 
     if ((row < H) && (col < W))
     {
-        C[(row * W) + col] = semiMul(A[(row * W) + col], B[(row * W) + col]);
+        C[idx] = semiMul(A[idx], B[idx]);
     }
 }
 ///////////////////////////////////////////////////////////////////////////////
@@ -171,11 +197,9 @@ extern "C" __global__ void semiMAC(__half *A, __half *B, __half *C, int m, int k
 #pragma unroll
         for (int i = 0; i < TILE_DIM; i++)
         {
-            // replacing + operator with semiADD(,)
-            elementC = semiAdd(elementC, semiMul(ATile[thrY][i], BTile[i][thrX]));
+            elementC = __hadd(elementC, semiMul(ATile[thrY][i], BTile[i][thrX]));
         }
-        // replacing + operator with semiADD(,)
-        elementCa = semiAdd(elementCa, elementC);
+        elementCa = __hadd(elementCa, elementC);
         __syncthreads();
     }
 
