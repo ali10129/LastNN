@@ -6,7 +6,7 @@ import libs.semiMul as semiMul
 __nvcc_options = ("--std=c++11",)
 rng = cp.random.default_rng(1)
 
-
+TILE_DIM = 16  # need to be changed in *.cu files as well
 ITALIC = "\033[3m"
 RED = "\033[31m"
 RESET = "\033[0m"
@@ -74,8 +74,6 @@ def init():
         semiHadamard = raw_mod.get_function("semiHadamard")
         semiHadamardScalar = raw_mod.get_function("semiHadamardScalar")
 
-        TILE_DIM = 16
-
         def iDOTmm(A, W, xOut):
             type_checker(A, W)
             m = A.shape[0]
@@ -100,6 +98,66 @@ def init():
         def iADDmm(A, B, Out):
             type_checker(A, B)
             cp.add(A, B, out=Out)
+            type_checker(Out)
+
+        def iHADsm(scalar, A, xOut):
+            type_checker(scalar, A)
+            assert len(A.shape) == 2
+            H = A.shape[0]
+            W = A.shape[1]
+            DimGrid = (W, H, 1)
+            DimBlock = (1, 1, 1)
+            semiHadamardScalar(DimGrid, DimBlock, (data_type(scalar), A, xOut, H, W))
+            type_checker(xOut)
+
+    elif method_type in ("semiMAC8"):
+        dtype_map = {
+            "semiMAC8": ("FP8+", semiMul.semiMAC8),
+        }
+
+        dtype_label, code_obj = dtype_map[method_type]
+        print(f"\n********* {RED}semiMAC8{RESET} METHOD ({dtype_label}) *******\n")
+
+        kers = ["semiMAC", "semiHadamard", "semiHadamardScalar", "semiAddmm"]
+        raw_mod = cp.RawModule(
+            code=code_obj,
+            name_expressions=kers,
+            options=__nvcc_options,
+        )
+        semiMAC = raw_mod.get_function("semiMAC")
+        semiHadamard = raw_mod.get_function("semiHadamard")
+        semiHadamardScalar = raw_mod.get_function("semiHadamardScalar")
+        semiAdditionMM = raw_mod.get_function("semiAddmm")
+
+        def iDOTmm(A, W, xOut):
+            type_checker(A, W)
+            m = A.shape[0]
+            k = A.shape[1]
+            n = W.shape[1]
+
+            DimGrid = ((n - 1) // TILE_DIM + 1, (m - 1) // TILE_DIM + 1, 1)
+            DimBlock = (TILE_DIM, TILE_DIM, 1)
+            semiMAC(DimGrid, DimBlock, (A, W, xOut, m, k, n))
+            type_checker(xOut)
+
+        def iHADmm(A, B, xOut):
+            type_checker(A, B)
+            assert len(A.shape) == 2
+            H = A.shape[0]
+            W = A.shape[1]
+            DimGrid = (W, H, 1)
+            DimBlock = (1, 1, 1)
+            semiHadamard(DimGrid, DimBlock, (A, B, xOut, H, W))
+            type_checker(xOut)
+
+        def iADDmm(A, B, Out):
+            type_checker(A, B)
+            assert len(A.shape) == 2
+            H = A.shape[0]
+            W = A.shape[1]
+            DimGrid = (W, H, 1)
+            DimBlock = (1, 1, 1)
+            semiAdditionMM(DimGrid, DimBlock, (A, B, Out, H, W))
             type_checker(Out)
 
         def iHADsm(scalar, A, xOut):
