@@ -16,3 +16,6 @@
   - for now: `semiMAC8` is equal to `semiMul8`
   - **remember** that in `semiAdd()`: $\infin \rightarrow 0$
   - [ ] replace `__hadd()` with `semiAdd()` and test the effect
+  - hadamart add for *W - dW* cause some problems
+
+- [ ] fix `cp.sum()` with correct `semiADD...` for `class Conv`
