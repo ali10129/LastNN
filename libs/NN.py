@@ -211,16 +211,6 @@ def init():
             semiAdditionVM(DimGrid, DimBlock, (A, B, Out, H, W))
             type_checker(Out)
 
-        def iADDmv(A, B, Out):
-            type_checker(A, B)
-            cp.add(A, B, out=Out)
-            type_checker(Out)
-
-        def iADDvm(A, B, Out):
-            type_checker(A, B)
-            cp.add(A, B, out=Out)
-            type_checker(Out)
-
         def iHADsm(scalar, A, xOut):
             type_checker(scalar, A)
             assert len(A.shape) == 2
@@ -317,7 +307,7 @@ class Linear:
     def Backward(self, dOut):
         iDOTmm(self.X.T.copy(), dOut, self.dW)
         iDOTmm(dOut, self.W.T.copy(), self.dX)
-        cp.sum(dOut, axis=0, out=self.dB, keepdims=True)
+        iADDmv(dOut, self.dB, dOut)
         return self.dX
 
     def Update(self, lr=0.001):
@@ -413,7 +403,7 @@ class Conv:
 
     def Backward(self, dOut):
         self.dB = self.dB.reshape(self.n_filters)
-        cp.sum(dOut, axis=(0, 2, 3), out=self.dB)
+        cp.sum(dOut, axis=(0, 2, 3), out=self.dB)   # @todo!!!
         self.dB = self.dB.reshape(self.n_filters, -1)
 
         dout_reshaped = dOut.transpose(1, 2, 3, 0).reshape(self.n_filters, -1).copy()
