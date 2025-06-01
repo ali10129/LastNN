@@ -19,3 +19,4 @@
   - hadamart add for *W - dW* cause some problems
 
 - [ ] fix `cp.sum()` with correct `semiADD...` for `class Conv`
+- [ ] fix linear layer bugs and refactor all `iADD..`s
