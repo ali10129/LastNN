@@ -80,6 +80,7 @@ extern "C" __global__ void semiAddmm(__half *A, __half *B, __half *C, int H, int
     int idx = (row * W) + col;
     if ((row < H) && (col < W))
     {
+        // C[idx] = __ushort_as_half(__half_as_ushort(__hadd(A[idx], B[idx])) & 0xff00u);
         C[idx] = __hadd(A[idx], B[idx]);
     }
 }
@@ -91,6 +92,7 @@ extern "C" __global__ void semiAddmv(__half *A, __half *B, __half *C, int H, int
     int idx = (row * W) + col;
     if ((row < H) && (col < W))
     {
+        // C[idx] = __ushort_as_half(__half_as_ushort(__hadd(A[idx], B[col])) & 0xff00u);
         C[idx] = __hadd(A[idx], B[col]);
     }
 }
@@ -102,6 +104,7 @@ extern "C" __global__ void semiAddvm(__half *A, __half *B, __half *C, int H, int
     int idx = (row * W) + col;
     if ((row < H) && (col < W))
     {
+        // C[row] = __ushort_as_half(__half_as_ushort(__hadd(A[row], B[idx])) & 0xff00u);
         C[row] = __hadd(A[row], B[idx]);
     }
 }

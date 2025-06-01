@@ -307,7 +307,9 @@ class Linear:
     def Backward(self, dOut):
         iDOTmm(self.X.T.copy(), dOut, self.dW)
         iDOTmm(dOut, self.W.T.copy(), self.dX)
-        iADDmv(dOut, self.dB, dOut)
+        # iADDmv(dOut, self.dB, dOut)
+        self.dB = cp.sum(dOut, axis=0, keepdims=True)  # @ todo!!!
+        # iADDvm(self.dB, dOut, self.dB)
         return self.dX
 
     def Update(self, lr=0.001):
@@ -403,7 +405,7 @@ class Conv:
 
     def Backward(self, dOut):
         self.dB = self.dB.reshape(self.n_filters)
-        cp.sum(dOut, axis=(0, 2, 3), out=self.dB)   # @todo!!!
+        cp.sum(dOut, axis=(0, 2, 3), out=self.dB)  # @todo!!!
         self.dB = self.dB.reshape(self.n_filters, -1)
 
         dout_reshaped = dOut.transpose(1, 2, 3, 0).reshape(self.n_filters, -1).copy()
