@@ -2,6 +2,71 @@
 #include <cuda_fp16.h>
 #define TILE_DIM 16
 
+extern "C" __global__ void addMatrixWithBroadcast(
+    __half *M, const __half *V_or_M,
+    int rowsM, int colsM,
+    int rowsV, int colsV)
+{
+    int row = blockIdx.y * blockDim.y + threadIdx.y;
+    int col = blockIdx.x * blockDim.x + threadIdx.x;
+
+    if (row < rowsM && col < colsM)
+    {
+        register __half a = M[(row * colsM) + col];
+        register __half b = 0;
+
+        if ((rowsV == 1) && (colsV == colsM))
+        {
+            b = V_or_M[col]; // Row vector broadcasting
+        }
+        else if ((colsV == 1) && (rowsV == rowsM))
+        {
+            b = V_or_M[row]; // Column vector broadcasting
+        }
+        else if ((rowsV == rowsM) && (colsV == colsM))
+        {
+            b = V_or_M[(row * colsM) + col];
+        }
+        else if ((rowsV == 1) && (colsV == 1))
+        {
+            b = V_or_M[0]; // Scalar broadcast
+        }
+        else
+        {
+            return; // Invalid shape
+        }
+        M[(row * colsM) + col] = __hadd(a, b);
+    }
+}
+
+extern "C" __global__ void reduceByRow(__half *oV, const __half *M, int rows, int cols)
+{
+    int row = blockIdx.x * blockDim.x + threadIdx.x;
+    if (row < rows)
+    {
+        __half sum = 0;
+        for (int j = 0; j < cols; ++j)
+        {
+            sum = __hadd(sum, M[row * cols + j]);
+        }
+        oV[row] = sum;
+    }
+}
+
+extern "C" __global__ void reduceByColumn(__half *oV, const __half *M, int rows, int cols)
+{
+    int col = blockIdx.x * blockDim.x + threadIdx.x;
+    if (col < cols)
+    {
+        __half sum = 0;
+        for (int i = 0; i < rows; ++i)
+        {
+            sum = __hadd(sum, M[i * cols + col]);
+        }
+        oV[col] = sum;
+    }
+}
+
 extern "C" __inline__ __device__ __half semiAdd(__half a, __half b)
 {
     unsigned char d1 = (__half_as_ushort(a) >> 8) & 0xff;

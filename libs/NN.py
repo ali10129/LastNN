@@ -28,7 +28,7 @@ def type_checker(*args):
 
 
 def init():
-    global iDOTmm, iHADmm, iHADsm, iADDmm, iADDmv, iADDvm
+    global iDOTmm, iHADmm, iHADsm, iADDmm, iADDmv, iADDvm, iReduceM, iAddM
     if method_type in ("normal32", "normal16"):
         print(
             f"\n*** {method_type} ({data_type.__name__}) MULTIPLICATION METHOD  ***\n"
@@ -154,6 +154,9 @@ def init():
         semiAdditionMM = raw_mod.get_function("semiAddmm")
         semiAdditionMV = raw_mod.get_function("semiAddmv")
         semiAdditionVM = raw_mod.get_function("semiAddvm")
+        semiReduceCol = raw_mod.get_function("reduceByColumn")
+        semiReduceRow = raw_mod.get_function("reduceByRow")
+        semiAddMatrixWithBroadcast = raw_mod.get_function("addMatrixWithBroadcast")
 
         def iDOTmm(A, W, xOut):
             type_checker(A, W)
@@ -210,6 +213,47 @@ def init():
             DimBlock = (TILE_DIM, TILE_DIM, 1)
             semiAdditionVM(DimGrid, DimBlock, (A, B, Out, H, W))
             type_checker(Out)
+
+        def iReduceM(oV, M):
+            type_checker(M, oV)
+            assert len(oV.shape) == 2
+            assert len(M.shape) == 2
+            assert oV.shape[0] == 1 or oV.shape[1] == 1
+            H, W = M.shape
+            if oV.shape[0] == 1:
+                assert oV.shape[1] == W
+                DimBlock = (TILE_DIM, 1, 1)
+                DimGrid = (((oV.shape[1] - 1) // TILE_DIM) + 1, 1, 1)
+                print("semiReduceCol", (DimBlock, DimGrid, H, W))
+                semiReduceCol(DimGrid, DimBlock, (oV, M, H, W))
+            elif oV.shape[1] == 1:
+                assert oV.shape[0] == H
+                DimBlock = (TILE_DIM, 1, 1)
+                DimGrid = (((oV.shape[0] - 1) // TILE_DIM) + 1, 1, 1)
+                print("semiReduceRow", (DimBlock, DimGrid, H, W))
+                semiReduceRow(DimGrid, DimBlock, (oV, M, H, W))
+            type_checker(oV)
+
+        def iAddM(oM, V_or_M):
+            type_checker(oM, V_or_M)
+            assert len(V_or_M.shape) == 2
+            assert len(oM.shape) == 2
+            Hm, Wm = oM.shape
+            Hv, Wv = V_or_M.shape
+            if Hv == 1:
+                assert Wm == Wv
+            else:
+                assert Hv == Hm
+            
+            if Wv == 1:
+                assert Hv == Hm
+            else:
+                assert Wm == Wv
+                
+            DimBlock = (TILE_DIM, TILE_DIM, 1)
+            DimGrid = (((Wm - 1) // TILE_DIM) + 1, ((Hm - 1) // TILE_DIM) + 1, 1)
+            semiAddMatrixWithBroadcast(DimGrid, DimBlock, (oM, V_or_M, Hm, Wm, Hv, Wv))
+            type_checker(oM)
 
         def iHADsm(scalar, A, xOut):
             type_checker(scalar, A)
