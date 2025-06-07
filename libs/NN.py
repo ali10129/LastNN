@@ -28,7 +28,7 @@ def type_checker(*args):
 
 
 def init():
-    global iDOTmm, iHADmm, iHADsm, iADDmm, iADDmv, iADDvm, iReduceM, iAddM
+    global iDOTmm, iHADmm, iHADsm, iReduceM, iAddM
     if method_type in ("normal32", "normal16"):
         print(
             f"\n*** {method_type} ({data_type.__name__}) MULTIPLICATION METHOD  ***\n"
@@ -44,20 +44,15 @@ def init():
             cp.multiply(A, B, out=Out)
             type_checker(Out)
 
-        def iADDmm(A, B, Out):
-            type_checker(A, B)
-            cp.add(A, B, out=Out)
-            type_checker(Out)
+        def iReduceM(oV, M):
+            type_checker(M, oV)
+            oV += M.sum(axis=0, keepdims=True)
+            type_checker(M, oV)
 
-        def iADDmv(A, B, Out):
-            type_checker(A, B)
-            cp.add(A, B, out=Out)
-            type_checker(Out)
-
-        def iADDvm(A, B, Out):
-            type_checker(A, B)
-            cp.add(A, B, out=Out)
-            type_checker(Out)
+        def iAddM(oM, V_or_M):
+            type_checker(oM, V_or_M)
+            cp.add(oM, V_or_M, out=oM)
+            type_checker(oM, V_or_M)
 
         def iHADsm(scalar, A, Out):
             type_checker(scalar, A)
@@ -103,20 +98,15 @@ def init():
             semiHadamard(DimGrid, DimBlock, (A, B, xOut, H, W))
             type_checker(xOut)
 
-        def iADDmm(A, B, Out):
-            type_checker(A, B)
-            cp.add(A, B, out=Out)
-            type_checker(Out)
+        def iReduceM(oV, M):
+            type_checker(M, oV)
+            oV += M.sum(axis=0, keepdims=True)
+            type_checker(M, oV)
 
-        def iADDmv(A, B, Out):
-            type_checker(A, B)
-            cp.add(A, B, out=Out)
-            type_checker(Out)
-
-        def iADDvm(A, B, Out):
-            type_checker(A, B)
-            cp.add(A, B, out=Out)
-            type_checker(Out)
+        def iAddM(oM, V_or_M):
+            type_checker(oM, V_or_M)
+            cp.add(oM, V_or_M, out=oM)
+            type_checker(oM, V_or_M)
 
         def iHADsm(scalar, A, xOut):
             type_checker(scalar, A)
@@ -139,9 +129,9 @@ def init():
             "semiMAC",
             "semiHadamard",
             "semiHadamardScalar",
-            "semiAddmm",
-            "semiAddmv",
-            "semiAddvm",
+            "reduceByColumn",
+            "reduceByRow",
+            "addMatrixWithBroadcast",
         ]
         raw_mod = cp.RawModule(
             code=code_obj,
@@ -151,9 +141,6 @@ def init():
         semiMAC = raw_mod.get_function("semiMAC")
         semiHadamard = raw_mod.get_function("semiHadamard")
         semiHadamardScalar = raw_mod.get_function("semiHadamardScalar")
-        semiAdditionMM = raw_mod.get_function("semiAddmm")
-        semiAdditionMV = raw_mod.get_function("semiAddmv")
-        semiAdditionVM = raw_mod.get_function("semiAddvm")
         semiReduceCol = raw_mod.get_function("reduceByColumn")
         semiReduceRow = raw_mod.get_function("reduceByRow")
         semiAddMatrixWithBroadcast = raw_mod.get_function("addMatrixWithBroadcast")
@@ -177,43 +164,6 @@ def init():
             semiHadamard(DimGrid, DimBlock, (A, B, xOut, H, W))
             type_checker(xOut)
 
-        def iADDmm(A, B, Out):
-            type_checker(A, B)
-            if len(A.shape) == 2:
-                H, W = A.shape
-            elif len(A.shape) == 4:
-                H = A.shape[0]
-                W = A.shape[1] * A.shape[2] * A.shape[3]
-            else:
-                raise RuntimeError(f"wrong shape for A {A.shape}")
-
-            DimGrid = (((W - 1) // TILE_DIM) + 1, ((H - 1) // TILE_DIM) + 1, 1)
-            DimBlock = (TILE_DIM, TILE_DIM, 1)
-            semiAdditionMM(DimGrid, DimBlock, (A, B, Out, H, W))
-            type_checker(Out)
-
-        def iADDmv(A, B, Out):
-            type_checker(A, B)
-            assert len(A.shape) == 2
-            assert len(B.shape) == 2
-            assert B.shape[0] == 1
-            H, W = A.shape
-            DimGrid = (((W - 1) // TILE_DIM) + 1, ((H - 1) // TILE_DIM) + 1, 1)
-            DimBlock = (TILE_DIM, TILE_DIM, 1)
-            semiAdditionMV(DimGrid, DimBlock, (A, B, Out, H, W))
-            type_checker(Out)
-
-        def iADDvm(A, B, Out):
-            type_checker(A, B)
-            assert len(A.shape) == 2
-            assert len(B.shape) == 2
-            assert A.shape[1] == 1
-            H, W = B.shape
-            DimGrid = (((W - 1) // TILE_DIM) + 1, ((H - 1) // TILE_DIM) + 1, 1)
-            DimBlock = (TILE_DIM, TILE_DIM, 1)
-            semiAdditionVM(DimGrid, DimBlock, (A, B, Out, H, W))
-            type_checker(Out)
-
         def iReduceM(oV, M):
             type_checker(M, oV)
             assert len(oV.shape) == 2
@@ -224,13 +174,11 @@ def init():
                 assert oV.shape[1] == W
                 DimBlock = (TILE_DIM, 1, 1)
                 DimGrid = (((oV.shape[1] - 1) // TILE_DIM) + 1, 1, 1)
-                print("semiReduceCol", (DimBlock, DimGrid, H, W))
                 semiReduceCol(DimGrid, DimBlock, (oV, M, H, W))
             elif oV.shape[1] == 1:
                 assert oV.shape[0] == H
                 DimBlock = (TILE_DIM, 1, 1)
                 DimGrid = (((oV.shape[0] - 1) // TILE_DIM) + 1, 1, 1)
-                print("semiReduceRow", (DimBlock, DimGrid, H, W))
                 semiReduceRow(DimGrid, DimBlock, (oV, M, H, W))
             type_checker(oV)
 
@@ -244,12 +192,12 @@ def init():
                 assert Wm == Wv
             else:
                 assert Hv == Hm
-            
+
             if Wv == 1:
                 assert Hv == Hm
             else:
                 assert Wm == Wv
-                
+
             DimBlock = (TILE_DIM, TILE_DIM, 1)
             DimGrid = (((Wm - 1) // TILE_DIM) + 1, ((Hm - 1) // TILE_DIM) + 1, 1)
             semiAddMatrixWithBroadcast(DimGrid, DimBlock, (oM, V_or_M, Hm, Wm, Hv, Wv))
@@ -345,22 +293,21 @@ class Linear:
     def Forward(self, preX):
         self.X = preX
         iDOTmm(self.X, self.W, self.Y)
-        iADDmv(self.Y, self.B, self.Y)
+        iAddM(self.Y, self.B)
         return self.Y
 
     def Backward(self, dOut):
         iDOTmm(self.X.T.copy(), dOut, self.dW)
         iDOTmm(dOut, self.W.T.copy(), self.dX)
-        # iADDmv(dOut, self.dB, dOut)
-        self.dB = cp.sum(dOut, axis=0, keepdims=True)  # @ todo!!!
-        # iADDvm(self.dB, dOut, self.dB)
+        self.dB.fill(0)  # clearing dB
+        iReduceM(self.dB, dOut)
         return self.dX
 
     def Update(self, lr=0.001):
         iHADsm(data_type(-lr), self.dW, self.dW)
         iHADsm(data_type(-lr), self.dB, self.dB)
-        iADDmm(self.W, self.dW, self.W)
-        iADDmv(self.B, self.dB, self.B)
+        iAddM(self.W, self.dW)
+        iReduceM(self.B, self.dB)
 
 
 class Conv:
@@ -442,7 +389,7 @@ class Conv:
 
         iDOTmm(self.Wcol, self.Xcol, self.Y)
         self.Y = self.Y.reshape(self.n_filters, -1)
-        iADDvm(self.B, self.Y, self.Y)
+        iAddM(self.Y, self.B)  # @todo: check
         self.Y = self.Y.reshape(self.n_filters, self.h_out, self.w_out, self.n_x)
         self.Y = self.Y.transpose(3, 0, 1, 2).copy()
         return self.Y
@@ -473,6 +420,7 @@ class Conv:
         self.dW = self.dW.reshape(self.n_filters, -1)
         iHADsm(data_type(-lr), self.dW, self.dW)
         iHADsm(data_type(-lr), self.dB, self.dB)
+        # @todo!!!
         iADDmm(self.W, self.dW.reshape(self.Wshape), self.W)
         iADDvm(self.B, self.dB, self.B)
 

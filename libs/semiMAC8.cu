@@ -2,71 +2,6 @@
 #include <cuda_fp16.h>
 #define TILE_DIM 16
 
-extern "C" __global__ void addMatrixWithBroadcast(
-    __half *M, const __half *V_or_M,
-    int rowsM, int colsM,
-    int rowsV, int colsV)
-{
-    int row = blockIdx.y * blockDim.y + threadIdx.y;
-    int col = blockIdx.x * blockDim.x + threadIdx.x;
-
-    if (row < rowsM && col < colsM)
-    {
-        register __half a = M[(row * colsM) + col];
-        register __half b = 0;
-
-        if ((rowsV == 1) && (colsV == colsM))
-        {
-            b = V_or_M[col]; // Row vector broadcasting
-        }
-        else if ((colsV == 1) && (rowsV == rowsM))
-        {
-            b = V_or_M[row]; // Column vector broadcasting
-        }
-        else if ((rowsV == rowsM) && (colsV == colsM))
-        {
-            b = V_or_M[(row * colsM) + col];
-        }
-        else if ((rowsV == 1) && (colsV == 1))
-        {
-            b = V_or_M[0]; // Scalar broadcast
-        }
-        else
-        {
-            return; // Invalid shape
-        }
-        M[(row * colsM) + col] = __hadd(a, b);
-    }
-}
-
-extern "C" __global__ void reduceByRow(__half *oV, const __half *M, int rows, int cols)
-{
-    int row = blockIdx.x * blockDim.x + threadIdx.x;
-    if (row < rows)
-    {
-        __half sum = 0;
-        for (int j = 0; j < cols; ++j)
-        {
-            sum = __hadd(sum, M[row * cols + j]);
-        }
-        oV[row] = sum;
-    }
-}
-
-extern "C" __global__ void reduceByColumn(__half *oV, const __half *M, int rows, int cols)
-{
-    int col = blockIdx.x * blockDim.x + threadIdx.x;
-    if (col < cols)
-    {
-        __half sum = 0;
-        for (int i = 0; i < rows; ++i)
-        {
-            sum = __hadd(sum, M[i * cols + col]);
-        }
-        oV[col] = sum;
-    }
-}
-
 extern "C" __inline__ __device__ __half semiAdd(__half a, __half b)
 {
     unsigned char d1 = (__half_as_ushort(a) >> 8) & 0xff;
@@ -138,39 +73,70 @@ extern "C" __inline__ __device__ __half semiAdd(__half a, __half b)
     return __ushort_as_half(d3 << 8);
 }
 ///////////////////////////////////////////////////////////////////////////////
-extern "C" __global__ void semiAddmm(__half *A, __half *B, __half *C, int H, int W)
+extern "C" __global__ void addMatrixWithBroadcast(
+    __half *M, const __half *V_or_M,
+    int rowsM, int colsM,
+    int rowsV, int colsV)
 {
-    int row = (blockIdx.y * blockDim.y) + threadIdx.y;
-    int col = (blockIdx.x * blockDim.x) + threadIdx.x;
-    int idx = (row * W) + col;
-    if ((row < H) && (col < W))
+    int row = blockIdx.y * blockDim.y + threadIdx.y;
+    int col = blockIdx.x * blockDim.x + threadIdx.x;
+
+    if (row < rowsM && col < colsM)
     {
-        // C[idx] = __ushort_as_half(__half_as_ushort(__hadd(A[idx], B[idx])) & 0xff00u);
-        C[idx] = __hadd(A[idx], B[idx]);
+        register __half a = M[(row * colsM) + col];
+        register __half b = 0;
+
+        if ((rowsV == 1) && (colsV == colsM))
+        {
+            b = V_or_M[col]; // Row vector broadcasting
+        }
+        else if ((colsV == 1) && (rowsV == rowsM))
+        {
+            b = V_or_M[row]; // Column vector broadcasting
+        }
+        else if ((rowsV == rowsM) && (colsV == colsM))
+        {
+            b = V_or_M[(row * colsM) + col];
+        }
+        else if ((rowsV == 1) && (colsV == 1))
+        {
+            b = V_or_M[0]; // Scalar broadcast
+        }
+        else
+        {
+            assert(false);
+        }
+        M[(row * colsM) + col] = __hadd(a, b);
     }
 }
-///////////////////////////////////////////////////////////////////////////////
-extern "C" __global__ void semiAddmv(__half *A, __half *B, __half *C, int H, int W)
+// oV[r,1] += M[r,0...c]
+extern "C" __global__ void reduceByRow(__half *oV, const __half *M, int rows, int cols)
 {
-    int row = (blockIdx.y * blockDim.y) + threadIdx.y;
-    int col = (blockIdx.x * blockDim.x) + threadIdx.x;
-    int idx = (row * W) + col;
-    if ((row < H) && (col < W))
+    int row = blockIdx.x * blockDim.x + threadIdx.x;
+    if (row < rows)
     {
-        // C[idx] = __ushort_as_half(__half_as_ushort(__hadd(A[idx], B[col])) & 0xff00u);
-        C[idx] = __hadd(A[idx], B[col]);
+        register __half sum = 0;
+#pragma unroll
+        for (int j = 0; j < cols; ++j)
+        {
+            sum = __hadd(sum, M[(row * cols) + j]);
+        }
+        oV[row] = __hadd(sum, oV[row]);
     }
 }
-///////////////////////////////////////////////////////////////////////////////
-extern "C" __global__ void semiAddvm(__half *A, __half *B, __half *C, int H, int W)
+// oV[1,c] += M[0...r,c]
+extern "C" __global__ void reduceByColumn(__half *oV, const __half *M, int rows, int cols)
 {
-    int row = (blockIdx.y * blockDim.y) + threadIdx.y;
-    int col = (blockIdx.x * blockDim.x) + threadIdx.x;
-    int idx = (row * W) + col;
-    if ((row < H) && (col < W))
+    int col = blockIdx.x * blockDim.x + threadIdx.x;
+    if (col < cols)
     {
-        // C[row] = __ushort_as_half(__half_as_ushort(__hadd(A[row], B[idx])) & 0xff00u);
-        C[row] = __hadd(A[row], B[idx]);
+        register __half sum = 0;
+#pragma unroll
+        for (int i = 0; i < rows; ++i)
+        {
+            sum = __hadd(sum, M[(i * cols) + col]);
+        }
+        oV[col] = __hadd(sum, oV[col]);
     }
 }
 ///////////////////////////////////////////////////////////////////////////////
