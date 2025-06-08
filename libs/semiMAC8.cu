@@ -1,75 +1,55 @@
 #include <cuda_runtime.h>
 #include <cuda_fp16.h>
+
 #define TILE_DIM 16
+#define my__hadd(a, b) semiAdd(a, b)
+// #define my__hadd(a, b) __hadd(a, b)
+// #define my__hadd(a, b) __ushort_as_half(__half_as_ushort(__hadd((a), (b))) & 0xff00u)
+// #define MASK_HALF(x) __ushort_as_half(__half_as_ushort(x) & 0xff00u)
+// #define my__hadd(a, b) __hadd(MASK_HALF(a), MASK_HALF(b))
 
 extern "C" __inline__ __device__ __half semiAdd(__half a, __half b)
 {
     unsigned char d1 = (__half_as_ushort(a) >> 8) & 0xff;
     unsigned char d2 = (__half_as_ushort(b) >> 8) & 0xff;
 
-    unsigned short d3 = 0;
+    const char ed1 = (d1 >> 2) & 0x1F;
+    const char ed2 = (d2 >> 2) & 0x1F;
 
-    char ed1 = ((d1) >> 2) & 0x1f;
-    char ed2 = ((d2) >> 2) & 0x1f;
+    const bool oppositeSigns = ((d1 ^ d2) & 0x80) != 0;
 
-    bool sign = (((d1 ^ d2) & 0x80) == 0x80);
-
+    // Handle special cases
     if (ed1 == 0)
         return b;
     if (ed2 == 0)
         return a;
-
-    if (ed1 == 0x1f)
-        return 0;
-    if (ed2 == 0x1f)
-        return 0;
+    if (ed1 == 0x1F || ed2 == 0x1F)
+        return __ushort_as_half(0);
 
     signed char diff = ed1 - ed2;
+    unsigned char d3 = (diff < 0) ? d2 : d1;
+    diff = abs(diff);
 
-    if (diff < 0)
+    // Apply semi-add logic
+    if (!oppositeSigns)
     {
-        d3 = d2;
-        diff = -diff;
-    }
-    else
-    {
-        d3 = d1;
-    }
-
-    if (!sign)
-    {
-        switch (diff)
-        {
-        case 0:
+        if (diff == 0)
             d3 += 4;
-            break;
-        case 1:
+        else if (diff == 1)
             d3 += 2;
-            break;
-        case 2:
+        else if (diff == 2)
             d3 += 1;
-            break;
-        default:
-            break;
-        }
     }
     else
     {
-        switch (diff)
-        {
-        case 0:
+        if (diff == 0)
             d3 = 0;
-            break;
-        case 1:
+        else if (diff == 1)
             d3 -= 2;
-            break;
-        case 2:
+        else if (diff == 2)
             d3 -= 1;
-            break;
-        default:
-            break;
-        }
     }
+
     return __ushort_as_half(d3 << 8);
 }
 ///////////////////////////////////////////////////////////////////////////////
@@ -106,7 +86,7 @@ extern "C" __global__ void addMatrixWithBroadcast(
         {
             assert(false);
         }
-        M[(row * colsM) + col] = __hadd(a, b);
+        M[(row * colsM) + col] = my__hadd(a, b);
     }
 }
 // oV[r,1] += M[r,0...c]
@@ -119,9 +99,9 @@ extern "C" __global__ void reduceByRow(__half *oV, const __half *M, int rows, in
 #pragma unroll
         for (int j = 0; j < cols; ++j)
         {
-            sum = __hadd(sum, M[(row * cols) + j]);
+            sum = my__hadd(sum, M[(row * cols) + j]);
         }
-        oV[row] = __hadd(sum, oV[row]);
+        oV[row] = my__hadd(sum, oV[row]);
     }
 }
 // oV[1,c] += M[0...r,c]
@@ -134,9 +114,9 @@ extern "C" __global__ void reduceByColumn(__half *oV, const __half *M, int rows,
 #pragma unroll
         for (int i = 0; i < rows; ++i)
         {
-            sum = __hadd(sum, M[(i * cols) + col]);
+            sum = my__hadd(sum, M[(i * cols) + col]);
         }
-        oV[col] = __hadd(sum, oV[col]);
+        oV[col] = my__hadd(sum, oV[col]);
     }
 }
 ///////////////////////////////////////////////////////////////////////////////
@@ -231,9 +211,9 @@ extern "C" __global__ void semiMAC(__half *A, __half *B, __half *C, int m, int k
 #pragma unroll
         for (int i = 0; i < TILE_DIM; i++)
         {
-            elementC = __hadd(elementC, semiMul(ATile[thrY][i], BTile[i][thrX]));
+            elementC = my__hadd(elementC, semiMul(ATile[thrY][i], BTile[i][thrX]));
         }
-        elementCa = __hadd(elementCa, elementC);
+        elementCa = my__hadd(elementCa, elementC);
         __syncthreads();
     }
 
@@ -243,3 +223,5 @@ extern "C" __global__ void semiMAC(__half *A, __half *B, __half *C, int m, int k
         C[(row * n) + col] = elementCa;
     }
 }
+#undef my__hadd
+#undef TILE_DIM
