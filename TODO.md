@@ -23,7 +23,10 @@
 
   - [x] ~~fix linear layer bugs and refactor all `iADD..`s~~
   - *for now: `semiMAC8` is equal to `semiMul8`*
-    - [ ] replace `__hadd()` with `semiAdd()` and test the effect
+    - [x] replace `__hadd()` with `semiAdd()` and test the effect
+      - it almost works ✅, but I need to test:
+        - with different **batch number** and **lr**
+        - [ ] try to see why masked `__hadd` does not work!
 
 - [ ] **make `semiMAC8` work on `DNN`**
 
