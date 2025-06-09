@@ -3,7 +3,7 @@ import cupyx
 
 import libs.semiMul as semiMul
 
-__nvcc_options = ("--std=c++11",)
+__nvcc_options = ()
 rng = cp.random.default_rng(1)
 
 TILE_DIM = 16  # need to be changed in *.cu files as well
@@ -184,19 +184,20 @@ def init():
 
         def iAddM(oM, V_or_M):
             type_checker(oM, V_or_M)
-            assert len(V_or_M.shape) == 2
-            assert len(oM.shape) == 2
+            assert oM.ndim == 2 and V_or_M.ndim == 2
             Hm, Wm = oM.shape
             Hv, Wv = V_or_M.shape
-            if Hv == 1:
-                assert Wm == Wv
-            else:
-                assert Hv == Hm
 
-            if Wv == 1:
-                assert Hv == Hm
-            else:
-                assert Wm == Wv
+            # Allowable broadcast patterns
+            valid = (
+                (Hv == Hm and Wv == Wm)  # Full match
+                or (Hv == 1 and Wv == Wm)  # Row vector
+                or (Hv == Hm and Wv == 1)  # Column vector
+                or (Hv == 1 and Wv == 1)  # Scalar
+            )
+            assert (
+                valid
+            ), f"Incompatible broadcast shapes: {V_or_M.shape} for {oM.shape}"
 
             DimBlock = (TILE_DIM, TILE_DIM, 1)
             DimGrid = (((Wm - 1) // TILE_DIM) + 1, ((Hm - 1) // TILE_DIM) + 1, 1)
