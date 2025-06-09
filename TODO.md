@@ -18,16 +18,23 @@
 - [x] implement `semiMAC8`
   - **remember that in `semiAdd()`: $\infin \rightarrow 0$**
   - ~~for now: `semiMAC8` is equal to `semiMul8`~~
-  - [x] replace `__hadd()` with `semiAdd()` and test the effect
   - [x] ~~hadamart add for *W - dW* cause some problems~~
-
   - [x] ~~fix linear layer bugs and refactor all `iADD..`s~~
-  - *for now: `semiMAC8` is equal to `semiMul8`*
-    - [x] replace `__hadd()` with `semiAdd()` and test the effect
+
+  - ~~for now: `semiMAC8` is equal to `semiMul8`~~
+    - [x] ~~replace `__hadd()` with `semiAdd()` and test the effect~~
       - it almost works ✅, but I need to test:
-        - with different **batch number** and **lr**
-        - [ ] try to see why masked `__hadd` does not work!
+        - ~~with different **batch number** and **lr**~~
+          - up to `B=128` it works fine with `lr=2^-4`, while `__hadd + __hadd00` with `lr=2^-4` gives **95%** accuracy, **Ours max accuracy is 83% so far**
+          - It **surprisingly** trains while the Masked versions of `__hadd` does not work if we mask weight update as well
+        - [x] ~~try to see why masked `__hadd` does not work!~~
+          - I checked and the reason is during `W -= dW`, it losses accuracy to correctly update $W$ and that is why network fail to train.
+          - I used two definition:
+            1. `my__hadd`: when applying mask does **not work**  for `__hadd`
+            2. `my__hadd00`: when applying mask **is okay** for `__hadd`
 
 - [ ] **make `semiMAC8` work on `DNN`**
+  - [ ] find a way or check for alternatives for `W -= dW` in `semiAdd`
 
 - [ ] **adapt `semiMAC8` into `class Conv`**
+  - [ ] start testing with Conv
