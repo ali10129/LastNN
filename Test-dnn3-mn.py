@@ -21,7 +21,7 @@ parser.add_argument(
     help="method type",
 )
 parser.add_argument(
-    "-B", type=int, metavar="BatchSize", default=16, help="Batch size, default is 10"
+    "-B", type=int, metavar="BatchSize", default=128, help="Batch size, default is 10"
 )
 parser.add_argument(
     "-E", type=int, metavar="EpochSize", default=30, help="Epoch size, default is 30"
@@ -30,7 +30,7 @@ parser.add_argument(
     "-lr",
     type=float,
     metavar="LearningRate",
-    default=2**-3,
+    default=2**-5,
     help="learning rate, default is 0.1",
 )
 

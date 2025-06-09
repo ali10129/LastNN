@@ -2,21 +2,21 @@
 #include <cuda_fp16.h>
 
 #define TILE_DIM 16
-#define my__hadd(a, b) semiAdd(a, b)
-// #define my__hadd(a, b) __hadd(a, b)
-// #define my__hadd(a, b) __ushort_as_half(__half_as_ushort(__hadd((a), (b))) & 0xff00u)
 // #define MASK_HALF(x) __ushort_as_half(__half_as_ushort(x) & 0xff00u)
-// #define my__hadd(a, b) __hadd(MASK_HALF(a), MASK_HALF(b))
+// #define my__hadd00(a, b) MASK_HALF(__hadd(MASK_HALF(a), MASK_HALF(b)))
+// #define my__hadd(a, b) __hadd(a, b)
+#define my__hadd00(a, b) semiAdd(a, b)
+#define my__hadd(a, b) semiAdd(a, b)
 
-extern "C" __inline__ __device__ __half semiAdd(__half a, __half b)
+__inline__ __device__ __half semiAdd(__half a, __half b)
 {
-    unsigned char d1 = (__half_as_ushort(a) >> 8) & 0xff;
-    unsigned char d2 = (__half_as_ushort(b) >> 8) & 0xff;
+    const unsigned char d1 = (__half_as_ushort(a) >> 8) & 0xff;
+    const unsigned char d2 = (__half_as_ushort(b) >> 8) & 0xff;
 
     const char ed1 = (d1 >> 2) & 0x1F;
     const char ed2 = (d2 >> 2) & 0x1F;
 
-    const bool oppositeSigns = ((d1 ^ d2) & 0x80) != 0;
+    const bool oppositeSigns = ((d1 ^ d2) & 0x80u) != 0;
 
     // Handle special cases
     if (ed1 == 0)
@@ -24,7 +24,7 @@ extern "C" __inline__ __device__ __half semiAdd(__half a, __half b)
     if (ed2 == 0)
         return a;
     if (ed1 == 0x1F || ed2 == 0x1F)
-        return __ushort_as_half(0);
+        assert(false);
 
     signed char diff = ed1 - ed2;
     unsigned char d3 = (diff < 0) ? d2 : d1;
@@ -49,11 +49,10 @@ extern "C" __inline__ __device__ __half semiAdd(__half a, __half b)
         else if (diff == 2)
             d3 -= 1;
     }
-
     return __ushort_as_half(d3 << 8);
 }
 ///////////////////////////////////////////////////////////////////////////////
-extern "C" __global__ void addMatrixWithBroadcast(
+__global__ void addMatrixWithBroadcast(
     __half *M, const __half *V_or_M,
     int rowsM, int colsM,
     int rowsV, int colsV)
@@ -69,28 +68,32 @@ extern "C" __global__ void addMatrixWithBroadcast(
         if ((rowsV == 1) && (colsV == colsM))
         {
             b = V_or_M[col]; // Row vector broadcasting
+            M[(row * colsM) + col] = my__hadd00(a, b);
         }
         else if ((colsV == 1) && (rowsV == rowsM))
         {
             b = V_or_M[row]; // Column vector broadcasting
+            M[(row * colsM) + col] = my__hadd00(a, b);
         }
         else if ((rowsV == rowsM) && (colsV == colsM))
         {
             b = V_or_M[(row * colsM) + col];
+            M[(row * colsM) + col] = my__hadd(a, b);
         }
         else if ((rowsV == 1) && (colsV == 1))
         {
             b = V_or_M[0]; // Scalar broadcast
+            M[(row * colsM) + col] = my__hadd00(a, b);
         }
         else
         {
             assert(false);
         }
-        M[(row * colsM) + col] = my__hadd(a, b);
+        // M[(row * colsM) + col] = my__hadd(a, b);
     }
 }
 // oV[r,1] += M[r,0...c]
-extern "C" __global__ void reduceByRow(__half *oV, const __half *M, int rows, int cols)
+__global__ void reduceByRow(__half *oV, const __half *M, int rows, int cols)
 {
     int row = blockIdx.x * blockDim.x + threadIdx.x;
     if (row < rows)
@@ -99,13 +102,13 @@ extern "C" __global__ void reduceByRow(__half *oV, const __half *M, int rows, in
 #pragma unroll
         for (int j = 0; j < cols; ++j)
         {
-            sum = my__hadd(sum, M[(row * cols) + j]);
+            sum = my__hadd00(sum, M[(row * cols) + j]);
         }
-        oV[row] = my__hadd(sum, oV[row]);
+        oV[row] = my__hadd00(sum, oV[row]);
     }
 }
 // oV[1,c] += M[0...r,c]
-extern "C" __global__ void reduceByColumn(__half *oV, const __half *M, int rows, int cols)
+__global__ void reduceByColumn(__half *oV, const __half *M, int rows, int cols)
 {
     int col = blockIdx.x * blockDim.x + threadIdx.x;
     if (col < cols)
@@ -114,13 +117,13 @@ extern "C" __global__ void reduceByColumn(__half *oV, const __half *M, int rows,
 #pragma unroll
         for (int i = 0; i < rows; ++i)
         {
-            sum = my__hadd(sum, M[(i * cols) + col]);
+            sum = my__hadd00(sum, M[(i * cols) + col]);
         }
-        oV[col] = my__hadd(sum, oV[col]);
+        oV[col] = my__hadd00(sum, oV[col]);
     }
 }
 ///////////////////////////////////////////////////////////////////////////////
-extern "C" __inline__ __device__ __half semiMul(__half a, __half b)
+__inline__ __device__ __half semiMul(__half a, __half b)
 {
     unsigned short d1 = __half_as_ushort(a) & 0xff00u;
     unsigned short d2 = __half_as_ushort(b) & 0xff00u;
@@ -145,7 +148,7 @@ extern "C" __inline__ __device__ __half semiMul(__half a, __half b)
     return __ushort_as_half(d3 & 0xff00);
 }
 //////////////////////////////////////////////////////////////////////////////
-extern "C" __global__ void semiHadamardScalar(__half Scaler, __half *A, __half *Out, int H, int W)
+__global__ void semiHadamardScalar(__half Scaler, __half *A, __half *Out, int H, int W)
 {
     int row = (blockIdx.y * blockDim.y) + threadIdx.y;
     int col = (blockIdx.x * blockDim.x) + threadIdx.x;
@@ -157,7 +160,7 @@ extern "C" __global__ void semiHadamardScalar(__half Scaler, __half *A, __half *
     }
 }
 ////////////////////////////////////////////////////////////////////////////
-extern "C" __global__ void semiHadamard(__half *A, __half *B, __half *C, int H, int W)
+__global__ void semiHadamard(__half *A, __half *B, __half *C, int H, int W)
 {
     int row = (blockIdx.y * blockDim.y) + threadIdx.y;
     int col = (blockIdx.x * blockDim.x) + threadIdx.x;
@@ -169,7 +172,7 @@ extern "C" __global__ void semiHadamard(__half *A, __half *B, __half *C, int H, 
     }
 }
 ///////////////////////////////////////////////////////////////////////////////
-extern "C" __global__ void semiMAC(__half *A, __half *B, __half *C, int m, int k, int n)
+__global__ void semiMAC(__half *A, __half *B, __half *C, int m, int k, int n)
 {
     int row = (blockIdx.y * blockDim.y) + threadIdx.y;
     int col = (blockIdx.x * blockDim.x) + threadIdx.x;
@@ -211,9 +214,9 @@ extern "C" __global__ void semiMAC(__half *A, __half *B, __half *C, int m, int k
 #pragma unroll
         for (int i = 0; i < TILE_DIM; i++)
         {
-            elementC = my__hadd(elementC, semiMul(ATile[thrY][i], BTile[i][thrX]));
+            elementC = my__hadd00(elementC, semiMul(ATile[thrY][i], BTile[i][thrX]));
         }
-        elementCa = my__hadd(elementCa, elementC);
+        elementCa = my__hadd00(elementCa, elementC);
         __syncthreads();
     }
 
