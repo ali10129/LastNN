@@ -30,7 +30,7 @@ parser.add_argument(
     "-lr",
     type=float,
     metavar="LearningRate",
-    default=2**-5,
+    default=2**-4,
     help="learning rate, default is 0.1",
 )
 
