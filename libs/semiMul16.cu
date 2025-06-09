@@ -2,7 +2,7 @@
 #include <cuda_fp16.h>
 #define TILE_DIM 16
 
-extern "C" __inline__ __device__ __half semiMul(__half a, __half b)
+__inline__ __device__ __half semiMul(__half a, __half b)
 {
     unsigned short d1 = __half_as_ushort(a);
     unsigned short d2 = __half_as_ushort(b);
@@ -27,7 +27,7 @@ extern "C" __inline__ __device__ __half semiMul(__half a, __half b)
     return __ushort_as_half(d3);
 }
 //////////////////////////////////////////////////////////////////////////////
-extern "C" __global__ void semiHadamardScalar(__half Scaler, __half *A, __half *Out, int H, int W)
+__global__ void semiHadamardScalar(__half Scaler, __half *A, __half *Out, int H, int W)
 {
     int row = (blockIdx.y * blockDim.y) + threadIdx.y;
     int col = (blockIdx.x * blockDim.x) + threadIdx.x;
@@ -39,7 +39,7 @@ extern "C" __global__ void semiHadamardScalar(__half Scaler, __half *A, __half *
     }
 }
 ////////////////////////////////////////////////////////////////////////////
-extern "C" __global__ void semiHadamard(__half *A, __half *B, __half *C, int H, int W)
+__global__ void semiHadamard(__half *A, __half *B, __half *C, int H, int W)
 {
     int row = (blockIdx.y * blockDim.y) + threadIdx.y;
     int col = (blockIdx.x * blockDim.x) + threadIdx.x;
@@ -51,7 +51,7 @@ extern "C" __global__ void semiHadamard(__half *A, __half *B, __half *C, int H, 
     }
 }
 ///////////////////////////////////////////////////////////////////////////////
-extern "C" __global__ void semiMAC(__half *A, __half *B, __half *C, int m, int k, int n)
+__global__ void semiMAC(__half *A, __half *B, __half *C, int m, int k, int n)
 {
     int row = (blockIdx.y * blockDim.y) + threadIdx.y;
     int col = (blockIdx.x * blockDim.x) + threadIdx.x;
