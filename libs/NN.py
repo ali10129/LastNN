@@ -66,7 +66,14 @@ def init():
 
         def iReduceM(oV, M):
             type_checker(M, oV)
-            oV += M.sum(axis=0, keepdims=True)
+            if oV.shape[0] == 1:
+                assert oV.shape[1] == M.shape[1]
+                # Reduce by column
+                cp.sum(M, axis=0, keepdims=True, out=oV)
+            elif oV.shape[1] == 1:
+                assert oV.shape[0] == M.shape[0]
+                # Reduce by row
+                cp.sum(M, axis=1, keepdims=True, out=oV)
             type_checker(M, oV)
 
         def iAddM(oM, V_or_M):
@@ -120,7 +127,14 @@ def init():
 
         def iReduceM(oV, M):
             type_checker(M, oV)
-            oV += M.sum(axis=0, keepdims=True)
+            if oV.shape[0] == 1:
+                assert oV.shape[1] == M.shape[1]
+                # Reduce by column
+                cp.sum(M, axis=0, keepdims=True, out=oV)
+            elif oV.shape[1] == 1:
+                assert oV.shape[0] == M.shape[0]
+                # Reduce by row
+                cp.sum(M, axis=1, keepdims=True, out=oV)
             type_checker(M, oV)
 
         def iAddM(oM, V_or_M):
