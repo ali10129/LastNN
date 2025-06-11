@@ -13,7 +13,9 @@
           but *SparseMax* works fine.  
           Also, *SparseMax* needs small `lr` values compared to `CEL`
 
-  - [ ] **test to see what happens if we map $\infin \rightarrow 0$ inside `semiMul`**
+  - [x] ~~test to see what happens if we map $\infin \rightarrow 0$ inside `semiMul`~~
+    - This doesn’t seem to work well --- I tested it for `Conv`, and the network stopped training, dropping to around 10% accuracy.
+      - I suspect this happens because the weights stop updating.
 
 - [x] implement `semiMAC8`
   - **remember that in `semiAdd()`: $\infin \rightarrow 0$**
@@ -39,5 +41,10 @@
 - [ ] **make `semiMAC8` work on `DNN`**
   - [ ] find a way or check for alternatives for `W -= dW` in `semiAdd`
 
-- [ ] **adapt `semiMAC8` into `class Conv`**
-  - [ ] start testing with Conv
+- [x] **adapt `semiMAC8` into `class Conv`**
+  - [x] start testing with Conv
+    - It does not look promising, specially with ReLU activation function
+      - It goes to infinity
+        - I tried to limit ReLU and it worked a little bit
+    - Does not train most of the time
+    - The **gradient problem** becomes **much more severe**.
