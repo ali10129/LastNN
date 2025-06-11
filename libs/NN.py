@@ -424,15 +424,15 @@ class Conv:
 
         iDOTmm(self.Wcol, self.Xcol, self.Y)
         self.Y = self.Y.reshape(self.n_filters, -1)
-        iAddM(self.Y, self.B)  # @todo: check
+        iAddM(self.Y, self.B)
         self.Y = self.Y.reshape(self.n_filters, self.h_out, self.w_out, self.n_x)
         self.Y = self.Y.transpose(3, 0, 1, 2).copy()
         return self.Y
 
     def Backward(self, dOut):
-        self.dB = self.dB.reshape(self.n_filters)
-        cp.sum(dOut, axis=(0, 2, 3), out=self.dB)  # @todo!!!
-        self.dB = self.dB.reshape(self.n_filters, -1)
+        dOut_reshaped = dOut.transpose(1, 0, 2, 3).reshape(self.n_filters, -1).copy()
+        self.dB.fill(0)  # clearing dB
+        iReduceM(self.dB, dOut_reshaped)
 
         dout_reshaped = dOut.transpose(1, 2, 3, 0).reshape(self.n_filters, -1).copy()
         iDOTmm(dout_reshaped, self.Xcol.T.copy(), self.dW)
@@ -453,11 +453,13 @@ class Conv:
 
     def Update(self, lr=0.001):
         self.dW = self.dW.reshape(self.n_filters, -1)
+        self.W = self.W.reshape(self.n_filters, -1)
         iHADsm(data_type(-lr), self.dW, self.dW)
         iHADsm(data_type(-lr), self.dB, self.dB)
-        # @todo!!!
-        iADDmm(self.W, self.dW.reshape(self.Wshape), self.W)
-        iADDvm(self.B, self.dB, self.B)
+        iAddM(self.W, self.dW)
+        self.W = self.W.reshape(self.Wshape)
+        iReduceM(self.B, self.dB)
+
 
 
 class Sigmoid:
