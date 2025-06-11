@@ -461,20 +461,21 @@ class Conv:
         iReduceM(self.B, self.dB)
 
 
-
 class Sigmoid:
     def __init__(self, BatchSize: int, OutputSize: int):
         self.Out = cp.array([0], dtype=data_type)
         self.dX = cp.zeros((BatchSize, OutputSize), dtype=data_type)
 
     def Forward(self, X):
-        self.Out = (-1 * X).copy()
+        self.Out = (data_type(-1.0) * X).copy()
         cp.exp(self.Out, out=self.Out, dtype=data_type)
-        cp.divide(1.0, (1.0 + self.Out), out=self.Out, dtype=data_type)
+        cp.divide(
+            data_type(1.0), (data_type(1.0) + self.Out), out=self.Out, dtype=data_type
+        )
         return self.Out
 
     def Backward(self, dOut):
-        iHADmm(self.Out, (1.0 - self.Out), self.dX)
+        iHADmm(self.Out, (data_type(1.0) - self.Out), self.dX)
         iHADmm(self.dX, dOut, self.dX)
         return self.dX
 
@@ -505,17 +506,16 @@ class Relu:
 
     def Forward(self, X):
         self.In = X.copy()
-        self.Out = X
-        self.Out[self.In < 0] = 0
+        self.Out = cp.maximum(self.In, 0).astype(data_type)
         return self.Out
 
     def Backward(self, dOut):
-        self.dX = dOut
-        self.dX[self.In <= 0] = 0
+        grad_mask = (self.In > 0).astype(data_type)
+        self.dX = dOut * grad_mask
         return self.dX
 
     def Update(self, lr=0.001):
-        return lr
+        pass  # No update needed for activation functions
 
 
 class LRelu:
@@ -527,17 +527,16 @@ class LRelu:
 
     def Forward(self, X):
         self.In = X.copy()
-        self.Out = X
-        self.Out[self.In < 0] *= self.leak
+        self.Out = cp.where(self.In > 0, self.In, self.leak * self.In).astype(data_type)
         return self.Out
 
     def Backward(self, dOut):
-        self.dX = dOut
-        self.dX[self.In <= 0] *= self.leak
+        grad_mask = cp.where(self.In > 0, 1, self.leak).astype(data_type)
+        self.dX = dOut * grad_mask
         return self.dX
 
     def Update(self, lr=0.001):
-        return lr
+        pass  # No update needed for activation functions
 
 
 ###################################################################
