@@ -1,6 +1,26 @@
 import cupy as cp
 import cupyx
 
+
+def get_most_free_gpu():
+    import cupy as cp
+
+    max_free = -1
+    best_gpu = 0
+    for i in range(cp.cuda.runtime.getDeviceCount()):
+        with cp.cuda.Device(i):
+            free_mem, _ = cp.cuda.runtime.memGetInfo()
+            if free_mem > max_free:
+                max_free = free_mem
+                best_gpu = i
+    return best_gpu
+
+
+best_gpu = get_most_free_gpu()
+cp.cuda.Device(best_gpu).use()
+print(f"Using GPU {best_gpu}")
+
+
 import libs.semiMul as semiMul
 
 __nvcc_options = ()
