@@ -43,7 +43,7 @@ __inline__ __device__ __half semiAdd(__half a, __half b)
     else
     {
         if (diff == 0)
-            d3 = 0;
+            d3 &= 0x87u;
         else if (diff == 1)
             d3 -= 2;
         else if (diff == 2)
