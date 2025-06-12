@@ -36,7 +36,9 @@
             2. `my__hadd00`: when applying mask **is okay** for `__hadd`
 
   - [ ] check for gradient vanishiong in first layers
-    - [ ] check for `__hmul` instead of `semiMul`
+    - [x] ~~check for `__hmul` instead of `semiMul`~~
+      - not very good!
+      - **`semiMul` is not the problem**
 
 - [ ] **make `semiMAC8` work on `DNN`**
   - [ ] find a way or check for alternatives for `W -= dW` in `semiAdd`
