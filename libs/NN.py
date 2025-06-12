@@ -1,11 +1,35 @@
 import cupy as cp
 import cupyx
 
+
+def get_most_free_gpu():
+    import cupy as cp
+
+    max_free = -1
+    best_gpu = 0
+    for i in cp.random.permutation(cp.arange(cp.cuda.runtime.getDeviceCount())):
+        with cp.cuda.Device(i):
+            free_mem, _ = cp.cuda.runtime.memGetInfo()
+            if free_mem > max_free:
+                max_free = free_mem
+                best_gpu = i
+    return best_gpu
+
+
+best_gpu = get_most_free_gpu()
+cp.cuda.Device(best_gpu).use()
+print(f"Using GPU {best_gpu}")
+
+
 import libs.semiMul as semiMul
 
-__nvcc_options = ("--std=c++11",)
+__nvcc_options = ()
 rng = cp.random.default_rng(1)
 
+TILE_DIM = 16  # need to be changed in *.cu files as well
+ITALIC = "\033[3m"
+RED = "\033[31m"
+RESET = "\033[0m"
 
 ##############################################################################
 global method_type
@@ -24,9 +48,11 @@ def type_checker(*args):
 
 
 def init():
-    global iDOTmm, iHADmm, iHADsm, iADDmm
+    global iDOTmm, iHADmm, iHADsm, iReduceM, iAddM
     if method_type in ("normal32", "normal16"):
-        print(f"\n*** {method_type} ({data_type.__name__}) MULTIPLICATION METHOD  ***\n")
+        print(
+            f"\n*** {method_type} ({data_type.__name__}) MULTIPLICATION METHOD  ***\n"
+        )
 
         def iDOTmm(A, B, Out):
             type_checker(A, B)
@@ -38,10 +64,22 @@ def init():
             cp.multiply(A, B, out=Out)
             type_checker(Out)
 
-        def iADDmm(A, B, Out):
-            type_checker(A, B)
-            cp.add(A, B, out=Out)
-            type_checker(Out)
+        def iReduceM(oV, M):
+            type_checker(M, oV)
+            if oV.shape[0] == 1:
+                assert oV.shape[1] == M.shape[1]
+                # Reduce by column
+                cp.sum(M, axis=0, keepdims=True, out=oV)
+            elif oV.shape[1] == 1:
+                assert oV.shape[0] == M.shape[0]
+                # Reduce by row
+                cp.sum(M, axis=1, keepdims=True, out=oV)
+            type_checker(M, oV)
+
+        def iAddM(oM, V_or_M):
+            type_checker(oM, V_or_M)
+            cp.add(oM, V_or_M, out=oM)
+            type_checker(oM, V_or_M)
 
         def iHADsm(scalar, A, Out):
             type_checker(scalar, A)
@@ -68,14 +106,11 @@ def init():
         semiHadamard = raw_mod.get_function("semiHadamard")
         semiHadamardScalar = raw_mod.get_function("semiHadamardScalar")
 
-        TILE_DIM = 16
-
         def iDOTmm(A, W, xOut):
             type_checker(A, W)
             m = A.shape[0]
             k = A.shape[1]
             n = W.shape[1]
-
             DimGrid = ((n - 1) // TILE_DIM + 1, (m - 1) // TILE_DIM + 1, 1)
             DimBlock = (TILE_DIM, TILE_DIM, 1)
             semiMAC(DimGrid, DimBlock, (A, W, xOut, m, k, n))
@@ -84,25 +119,131 @@ def init():
         def iHADmm(A, B, xOut):
             type_checker(A, B)
             assert len(A.shape) == 2
-            H = A.shape[0]
-            W = A.shape[1]
-            DimGrid = (W, H, 1)
-            DimBlock = (1, 1, 1)
+            H, W = A.shape
+            DimGrid = (((W - 1) // TILE_DIM) + 1, ((H - 1) // TILE_DIM) + 1, 1)
+            DimBlock = (TILE_DIM, TILE_DIM, 1)
             semiHadamard(DimGrid, DimBlock, (A, B, xOut, H, W))
             type_checker(xOut)
 
-        def iADDmm(A, B, Out):
-            type_checker(A, B)
-            cp.add(A, B, out=Out)
-            type_checker(Out)
+        def iReduceM(oV, M):
+            type_checker(M, oV)
+            if oV.shape[0] == 1:
+                assert oV.shape[1] == M.shape[1]
+                # Reduce by column
+                cp.sum(M, axis=0, keepdims=True, out=oV)
+            elif oV.shape[1] == 1:
+                assert oV.shape[0] == M.shape[0]
+                # Reduce by row
+                cp.sum(M, axis=1, keepdims=True, out=oV)
+            type_checker(M, oV)
+
+        def iAddM(oM, V_or_M):
+            type_checker(oM, V_or_M)
+            cp.add(oM, V_or_M, out=oM)
+            type_checker(oM, V_or_M)
 
         def iHADsm(scalar, A, xOut):
             type_checker(scalar, A)
             assert len(A.shape) == 2
-            H = A.shape[0]
-            W = A.shape[1]
-            DimGrid = (W, H, 1)
-            DimBlock = (1, 1, 1)
+            H, W = A.shape
+            DimGrid = (((W - 1) // TILE_DIM) + 1, ((H - 1) // TILE_DIM) + 1, 1)
+            DimBlock = (TILE_DIM, TILE_DIM, 1)
+            semiHadamardScalar(DimGrid, DimBlock, (data_type(scalar), A, xOut, H, W))
+            type_checker(xOut)
+
+    elif method_type in ("semiMAC8"):
+        dtype_map = {
+            "semiMAC8": ("FP8+", semiMul.semiMAC8),
+        }
+
+        dtype_label, code_obj = dtype_map[method_type]
+        print(f"\n********* {RED}semiMAC8{RESET} METHOD ({dtype_label}) *******\n")
+
+        kers = [
+            "semiMAC",
+            "semiHadamard",
+            "semiHadamardScalar",
+            "reduceByColumn",
+            "reduceByRow",
+            "addMatrixWithBroadcast",
+        ]
+        raw_mod = cp.RawModule(
+            code=code_obj,
+            name_expressions=kers,
+            options=__nvcc_options,
+        )
+        semiMAC = raw_mod.get_function("semiMAC")
+        semiHadamard = raw_mod.get_function("semiHadamard")
+        semiHadamardScalar = raw_mod.get_function("semiHadamardScalar")
+        semiReduceCol = raw_mod.get_function("reduceByColumn")
+        semiReduceRow = raw_mod.get_function("reduceByRow")
+        semiAddMatrixWithBroadcast = raw_mod.get_function("addMatrixWithBroadcast")
+
+        def iDOTmm(A, W, xOut):
+            type_checker(A, W)
+            m = A.shape[0]
+            k = A.shape[1]
+            n = W.shape[1]
+            DimGrid = ((n - 1) // TILE_DIM + 1, (m - 1) // TILE_DIM + 1, 1)
+            DimBlock = (TILE_DIM, TILE_DIM, 1)
+            semiMAC(DimGrid, DimBlock, (A, W, xOut, m, k, n))
+            type_checker(xOut)
+
+        def iHADmm(A, B, xOut):
+            type_checker(A, B)
+            assert len(A.shape) == 2
+            H, W = A.shape
+            DimGrid = (((W - 1) // TILE_DIM) + 1, ((H - 1) // TILE_DIM) + 1, 1)
+            DimBlock = (TILE_DIM, TILE_DIM, 1)
+            semiHadamard(DimGrid, DimBlock, (A, B, xOut, H, W))
+            type_checker(xOut)
+
+        def iReduceM(oV, M):
+            type_checker(M, oV)
+            assert len(oV.shape) == 2
+            assert len(M.shape) == 2
+            assert oV.shape[0] == 1 or oV.shape[1] == 1
+            H, W = M.shape
+            if oV.shape[0] == 1:
+                assert oV.shape[1] == W
+                DimBlock = (TILE_DIM, 1, 1)
+                DimGrid = (((oV.shape[1] - 1) // TILE_DIM) + 1, 1, 1)
+                semiReduceCol(DimGrid, DimBlock, (oV, M, H, W))
+            elif oV.shape[1] == 1:
+                assert oV.shape[0] == H
+                DimBlock = (TILE_DIM, 1, 1)
+                DimGrid = (((oV.shape[0] - 1) // TILE_DIM) + 1, 1, 1)
+                semiReduceRow(DimGrid, DimBlock, (oV, M, H, W))
+            type_checker(oV)
+
+        def iAddM(oM, V_or_M):
+            type_checker(oM, V_or_M)
+            assert oM.ndim == 2 and V_or_M.ndim == 2
+            Hm, Wm = oM.shape
+            Hv, Wv = V_or_M.shape
+
+            # Allowable broadcast patterns
+            valid = (
+                (Hv == Hm and Wv == Wm)  # Full match
+                or (Hv == 1 and Wv == Wm)  # Row vector
+                or (Hv == Hm and Wv == 1)  # Column vector
+                or (Hv == 1 and Wv == 1)  # Scalar
+            )
+            assert (
+                valid
+            ), f"Incompatible broadcast shapes: {V_or_M.shape} for {oM.shape}"
+
+            DimBlock = (TILE_DIM, TILE_DIM, 1)
+            DimGrid = (((Wm - 1) // TILE_DIM) + 1, ((Hm - 1) // TILE_DIM) + 1, 1)
+            semiAddMatrixWithBroadcast(DimGrid, DimBlock, (oM, V_or_M, Hm, Wm, Hv, Wv))
+            type_checker(oM)
+
+        def iHADsm(scalar, A, xOut):
+            type_checker(scalar, A)
+            assert len(A.shape) == 2
+            H, W = A.shape
+            DimGrid = (((W - 1) // TILE_DIM) + 1, ((H - 1) // TILE_DIM) + 1, 1)
+            DimBlock = (TILE_DIM, TILE_DIM, 1)
             semiHadamardScalar(DimGrid, DimBlock, (data_type(scalar), A, xOut, H, W))
             type_checker(xOut)
 
@@ -187,20 +328,21 @@ class Linear:
     def Forward(self, preX):
         self.X = preX
         iDOTmm(self.X, self.W, self.Y)
-        iADDmm(self.Y, self.B, self.Y)
+        iAddM(self.Y, self.B)
         return self.Y
 
     def Backward(self, dOut):
         iDOTmm(self.X.T.copy(), dOut, self.dW)
         iDOTmm(dOut, self.W.T.copy(), self.dX)
-        cp.sum(dOut, axis=0, out=self.dB, keepdims=True)
+        self.dB.fill(0)  # clearing dB
+        iReduceM(self.dB, dOut)
         return self.dX
 
     def Update(self, lr=0.001):
         iHADsm(data_type(-lr), self.dW, self.dW)
         iHADsm(data_type(-lr), self.dB, self.dB)
-        iADDmm(self.W, self.dW, self.W)
-        iADDmm(self.B, self.dB, self.B)
+        iAddM(self.W, self.dW)
+        iReduceM(self.B, self.dB)
 
 
 class Conv:
@@ -282,15 +424,15 @@ class Conv:
 
         iDOTmm(self.Wcol, self.Xcol, self.Y)
         self.Y = self.Y.reshape(self.n_filters, -1)
-        iADDmm(self.Y, self.B, self.Y)
+        iAddM(self.Y, self.B)
         self.Y = self.Y.reshape(self.n_filters, self.h_out, self.w_out, self.n_x)
         self.Y = self.Y.transpose(3, 0, 1, 2).copy()
         return self.Y
 
     def Backward(self, dOut):
-        self.dB = self.dB.reshape(self.n_filters)
-        cp.sum(dOut, axis=(0, 2, 3), out=self.dB)
-        self.dB = self.dB.reshape(self.n_filters, -1)
+        dOut_reshaped = dOut.transpose(1, 0, 2, 3).reshape(self.n_filters, -1).copy()
+        self.dB.fill(0)  # clearing dB
+        iReduceM(self.dB, dOut_reshaped)
 
         dout_reshaped = dOut.transpose(1, 2, 3, 0).reshape(self.n_filters, -1).copy()
         iDOTmm(dout_reshaped, self.Xcol.T.copy(), self.dW)
@@ -311,10 +453,12 @@ class Conv:
 
     def Update(self, lr=0.001):
         self.dW = self.dW.reshape(self.n_filters, -1)
+        self.W = self.W.reshape(self.n_filters, -1)
         iHADsm(data_type(-lr), self.dW, self.dW)
         iHADsm(data_type(-lr), self.dB, self.dB)
-        iADDmm(self.W, self.dW.reshape(self.Wshape), self.W)
-        iADDmm(self.B, self.dB, self.B)
+        iAddM(self.W, self.dW)
+        self.W = self.W.reshape(self.Wshape)
+        iReduceM(self.B, self.dB)
 
 
 class Sigmoid:
@@ -323,13 +467,15 @@ class Sigmoid:
         self.dX = cp.zeros((BatchSize, OutputSize), dtype=data_type)
 
     def Forward(self, X):
-        self.Out = (-1 * X).copy()
+        self.Out = (data_type(-1.0) * X).copy()
         cp.exp(self.Out, out=self.Out, dtype=data_type)
-        cp.divide(1.0, (1.0 + self.Out), out=self.Out, dtype=data_type)
+        cp.divide(
+            data_type(1.0), (data_type(1.0) + self.Out), out=self.Out, dtype=data_type
+        )
         return self.Out
 
     def Backward(self, dOut):
-        iHADmm(self.Out, (1.0 - self.Out), self.dX)
+        iHADmm(self.Out, (data_type(1.0) - self.Out), self.dX)
         iHADmm(self.dX, dOut, self.dX)
         return self.dX
 
@@ -360,17 +506,16 @@ class Relu:
 
     def Forward(self, X):
         self.In = X.copy()
-        self.Out = X
-        self.Out[self.In < 0] = 0
+        self.Out = cp.maximum(self.In, 0).astype(data_type)
         return self.Out
 
     def Backward(self, dOut):
-        self.dX = dOut
-        self.dX[self.In <= 0] = 0
+        grad_mask = (self.In > 0).astype(data_type)
+        self.dX = dOut * grad_mask
         return self.dX
 
     def Update(self, lr=0.001):
-        return lr
+        pass  # No update needed for activation functions
 
 
 class LRelu:
@@ -382,17 +527,16 @@ class LRelu:
 
     def Forward(self, X):
         self.In = X.copy()
-        self.Out = X
-        self.Out[self.In < 0] *= self.leak
+        self.Out = cp.where(self.In > 0, self.In, self.leak * self.In).astype(data_type)
         return self.Out
 
     def Backward(self, dOut):
-        self.dX = dOut
-        self.dX[self.In <= 0] *= self.leak
+        grad_mask = cp.where(self.In > 0, 1, self.leak).astype(data_type)
+        self.dX = dOut * grad_mask
         return self.dX
 
     def Update(self, lr=0.001):
-        return lr
+        pass  # No update needed for activation functions
 
 
 ###################################################################
@@ -410,34 +554,32 @@ def OneHot(labels, Category):
 
 class MSEloss:
     def __init__(self, ClassSize):
+        print(f"{ITALIC}{RED}{self.__class__.__name__}{RESET}")
         self.ClassSize = ClassSize
-        self.LossVal = 0
+        self.__LossVal = 0
 
-    def calcloss(self, Y_pred, Y):
-        ttt = Y_pred - OneHot(Y, self.ClassSize)
-        tmp = Y_pred.copy()
-        iHADmm(ttt, ttt, tmp)
-        return 0.5 * cp.sum(tmp) / Y.size
+    def __call__(self) -> float:
+        res = self.__LossVal
+        self.__LossVal = 0
+        return res
 
     def Backward(self, Y_pred, Y):
         ttt = Y_pred - OneHot(Y, self.ClassSize)
         tmp = Y_pred.copy()
         iHADmm(ttt, ttt, tmp)
-        self.LossVal = 0.5 * cp.sum(tmp) / Y.size
+        self.__LossVal = max(0.5 * cp.sum(tmp) / Y.size, self.__LossVal)
         return ttt / Y.size
 
 
 class CrossEntropyloss:
     def __init__(self):
-        self.LossVal = 0
+        print(f"[INFO]\t{ITALIC}{RED}{self.__class__.__name__}{RESET}")
+        self.__LossVal = 0
 
-    def calcloss(self, Y_pred, Y):
-        m = Y_pred.shape[0]
-        eX = cp.exp(Y_pred - cp.max(Y_pred, axis=1, keepdims=True))
-        p = eX / eX.sum(axis=1, keepdims=True)
-        log_likelihood = -cp.log(p[list(range(m)), Y])
-        self.LossVal = cp.sum(log_likelihood) / m
-        return self.LossVal
+    def __call__(self) -> float:
+        res = self.__LossVal
+        self.__LossVal = 0
+        return res
 
     def Backward(self, Y_pred, Y):
         """
@@ -450,11 +592,53 @@ class CrossEntropyloss:
         eX = cp.exp(Y_pred - cp.max(Y_pred, axis=1, keepdims=True))
         p = eX / eX.sum(axis=1, keepdims=True)
         log_likelihood = -cp.log(p[list(range(m)), Y])
-        self.LossVal = cp.sum(log_likelihood) / m
+        self.__LossVal = max(cp.sum(log_likelihood) / m, self.__LossVal)
         grad = p
         grad[list(range(m)), Y] -= 1
         grad = grad / m
         grad = cp.clip(grad, -1e10, 1e10)
+        return grad.astype(data_type)
+
+
+class SparseMaxloss:
+    def __init__(self):
+        print(f"[INFO]\t{ITALIC}{RED}{self.__class__.__name__}{RESET}")
+        self.__LossVal = 0
+
+    def __call__(self) -> float:
+        res = self.__LossVal
+        self.__LossVal = 0
+        return res
+
+    @staticmethod
+    def sparsemax(z):
+        """Sparsemax activation function (forward pass)."""
+        z = z - cp.max(z, axis=-1, keepdims=True)  # numerical stability
+        z_sorted = cp.sort(z, axis=-1)[..., ::-1]  # sort descending
+
+        k = cp.arange(1, z.shape[1] + 1, dtype=z.dtype)
+        z_cumsum = cp.cumsum(z_sorted, axis=1)
+        bound = 1 + k * z_sorted
+        is_gt = bound > z_cumsum
+
+        k_max = cp.clip(is_gt.sum(axis=-1), a_min=1, a_max=None).astype(int)
+        tau = (z_cumsum[cp.arange(z.shape[0]), k_max - 1] - 1) / k_max
+
+        output = cp.clip(z - tau[:, cp.newaxis], a_min=0, a_max=None)
+        return output
+
+    def Backward(self, logits, labels):
+        """Sparsemax loss backward pass (gradient w.r.t. logits)."""
+        probs = SparseMaxloss.sparsemax(logits)
+        one_hot = OneHot(labels, logits.shape[1])
+        support = (probs >= 0).astype(data_type)
+
+        v = probs - one_hot
+        mean_v = cp.sum(v * support, axis=1, keepdims=True) / cp.sum(
+            support, axis=1, keepdims=True
+        )
+        self.__LossVal = max(mean_v.max(), self.__LossVal)
+        grad = support * (v - mean_v)
         return grad.astype(data_type)
 
 

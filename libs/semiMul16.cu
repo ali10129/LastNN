@@ -2,7 +2,7 @@
 #include <cuda_fp16.h>
 #define TILE_DIM 16
 
-extern "C" __inline__ __device__ __half semiMul(__half a, __half b)
+__inline__ __device__ __half semiMul(__half a, __half b)
 {
     unsigned short d1 = __half_as_ushort(a);
     unsigned short d2 = __half_as_ushort(b);
@@ -18,36 +18,40 @@ extern "C" __inline__ __device__ __half semiMul(__half a, __half b)
     if (underflow)
         d3 = 0;
     else if (overflow)
+    {
         d3 = ((d1 ^ d2) | (31u << 10)) & ((32u + 31u) << 10);
+    }
     else
         d3 = (d1 + d2) - (15 << 10);
 
     return __ushort_as_half(d3);
 }
 //////////////////////////////////////////////////////////////////////////////
-extern "C" __global__ void semiHadamardScalar(__half Scaler, __half *A, __half *Out, int H, int W)
+__global__ void semiHadamardScalar(__half Scaler, __half *A, __half *Out, int H, int W)
 {
     int row = (blockIdx.y * blockDim.y) + threadIdx.y;
     int col = (blockIdx.x * blockDim.x) + threadIdx.x;
+    int idx = (row * W) + col;
 
     if ((row < H) && (col < W))
     {
-        Out[(row * W) + col] = semiMul(Scaler, A[(row * W) + col]);
+        Out[idx] = semiMul(Scaler, A[idx]);
     }
 }
 ////////////////////////////////////////////////////////////////////////////
-extern "C" __global__ void semiHadamard(__half *A, __half *B, __half *C, int H, int W)
+__global__ void semiHadamard(__half *A, __half *B, __half *C, int H, int W)
 {
     int row = (blockIdx.y * blockDim.y) + threadIdx.y;
     int col = (blockIdx.x * blockDim.x) + threadIdx.x;
+    int idx = (row * W) + col;
 
     if ((row < H) && (col < W))
     {
-        C[(row * W) + col] = semiMul(A[(row * W) + col], B[(row * W) + col]);
+        C[idx] = semiMul(A[idx], B[idx]);
     }
 }
 ///////////////////////////////////////////////////////////////////////////////
-extern "C" __global__ void semiMAC(__half *A, __half *B, __half *C, int m, int k, int n)
+__global__ void semiMAC(__half *A, __half *B, __half *C, int m, int k, int n)
 {
     int row = (blockIdx.y * blockDim.y) + threadIdx.y;
     int col = (blockIdx.x * blockDim.x) + threadIdx.x;
@@ -89,9 +93,9 @@ extern "C" __global__ void semiMAC(__half *A, __half *B, __half *C, int m, int k
 #pragma unroll
         for (int i = 0; i < TILE_DIM; i++)
         {
-            elementC += semiMul(ATile[thrY][i], BTile[i][thrX]);
+            elementC = __hadd(elementC, semiMul(ATile[thrY][i], BTile[i][thrX]));
         }
-        elementCa += elementC;
+        elementCa = __hadd(elementCa, elementC);
         __syncthreads();
     }
 

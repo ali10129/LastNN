@@ -1,0 +1,45 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Run dnn",
+            "type": "shell",
+            "command": "/bin/python3",
+            "args": [
+                "/workspaces/LastNN/Test-dnn3-mn.py"
+            ],
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "presentation": {
+                "panel": "new",
+                "reveal": "always"
+            },
+            "runOptions": {
+                "instanceLimit": 10,
+                "reevaluateOnRerun": true,
+            }
+        },
+        {
+            "label": "Run cnn",
+            "type": "shell",
+            "command": "/bin/python3",
+            "args": [
+                "/workspaces/LastNN/Test-cnn3-fmn.py"
+            ],
+            "group": {
+                "kind": "build",
+                "isDefault": false
+            },
+            "presentation": {
+                "panel": "new",
+                "reveal": "always"
+            },
+            "runOptions": {
+                "instanceLimit": 10,
+                "reevaluateOnRerun": true,
+            }
+        }
+    ]
+}
