@@ -7,7 +7,7 @@ def get_most_free_gpu():
 
     max_free = -1
     best_gpu = 0
-    for i in range(cp.cuda.runtime.getDeviceCount()):
+    for i in cp.random.permutation(cp.arange(cp.cuda.runtime.getDeviceCount())):
         with cp.cuda.Device(i):
             free_mem, _ = cp.cuda.runtime.memGetInfo()
             if free_mem > max_free:
