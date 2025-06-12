@@ -40,6 +40,7 @@
 
 - [ ] **make `semiMAC8` work on `DNN`**
   - [ ] find a way or check for alternatives for `W -= dW` in `semiAdd`
+  - [ ] maybe zeroing result in `semiAdd` when `diff==0` is not the solution
 
 - [x] **adapt `semiMAC8` into `class Conv`**
   - [x] start testing with Conv
