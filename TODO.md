@@ -47,6 +47,8 @@
   - [x] ~~increase layer sizes~~
     - got good necessarily
 
+  - *Weight Normalization* at the end of batch or epoch **does not do anything!!!**
+
 - [x] **adapt `semiMAC8` into `class Conv`**
   - [x] start testing with Conv
     - It does not look promising, specially with ReLU activation function
