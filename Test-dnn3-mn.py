@@ -68,6 +68,7 @@ lr = args.lr
 
 # %%
 import libs.UTIL as util  # util should be loaded after NN.init() to use the correct data_type
+import libs.DRAW as DRAW
 
 # tr_x, tr_y, ts_x, ts_y = util.load_torchFashionMnist()
 tr_x, tr_y, ts_x, ts_y = util.load_torchMnist()
@@ -93,20 +94,9 @@ sequential = [
 
 
 # %%
-def Eval(ts_y, ts_x):
-    def predict(X):
-        total = cp.zeros((X.shape[0], 10), dtype=NN.data_type)
-        for i in range(X.shape[0] // batch_size):
-            X0 = X[i * batch_size : (i + 1) * batch_size]
-            for Layer in sequential:
-                X0 = Layer.Forward(X0)
-            total[i * batch_size : (i + 1) * batch_size] = X0
-        return total
 
-    pd = predict(ts_x)
-    pdinx = pd.get().argmax(axis=1)
-    return f"Accuracy_score: {accuracy_score(ts_y, pdinx):.4f}"
-
+eval = DRAW.EVALUATE(ts_y, ts_x, sequential, batch_size, outsize=10)
+draw = DRAW.PLOT_ACCURACY(eval())
 
 # %%
 start_time = datetime.now()
@@ -128,9 +118,9 @@ for ep in range(epoch_size):
         for Layer in sequential:
             Layer.Update(lr=lr)
 
-    if ep % 1 == 0:
-        print(f"[{ep:02}] -> {Eval(ts_y,ts_x)} / max mini-batch loss: {loss():.4f}")
-
+    # if ep % 1 == 0:
+    #     print(f"[{ep:02}] -> {Eval(ts_y,ts_x)} / max mini-batch loss: {loss():.4f}")
+    draw()
 time_elapsed = datetime.now() - start_time
 print("[INFO]  Train finished!\t", datetime.now(), "\t Run time: ", time_elapsed)
 

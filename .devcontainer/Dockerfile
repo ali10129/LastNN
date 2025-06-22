@@ -16,4 +16,4 @@ RUN pip install --no-cache-dir --break-system-packages \
     jupyterlab \
     matplotlib \
     pandas \
-    numba
+    plotext
