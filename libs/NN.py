@@ -325,6 +325,9 @@ class Linear:
         self.dW = cp.zeros((InputSize, OutputSize), dtype=data_type)
         self.dB = cp.zeros((1, OutputSize), dtype=data_type)
 
+        self.maxdW = 0.0
+        self.maxdB = 0.0
+
     def Forward(self, preX):
         self.X = preX
         iDOTmm(self.X, self.W, self.Y)
@@ -343,6 +346,8 @@ class Linear:
         iHADsm(data_type(-lr), self.dB, self.dB)
         iAddM(self.W, self.dW)
         iReduceM(self.B, self.dB)
+        self.maxdW = max(self.maxdW, cp.max(cp.abs(self.dW)))
+        self.maxdB = max(self.maxdB, cp.max(cp.abs(self.dB)))
 
 
 class Conv:

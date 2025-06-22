@@ -130,6 +130,14 @@ for ep in range(epoch_size):
 
     if ep % 1 == 0:
         print(f"[{ep:02}] -> {Eval(ts_y,ts_x)} / max mini-batch loss: {loss():.4f}")
+    if ep % 12 == 11:
+        lr *= 2
+
+    for Layer in sequential:
+        if isinstance(Layer, NN.Linear):
+            print(f"\tdW: {Layer.maxdW:.4f} dB: {Layer.maxdB:.4f}")
+            Layer.maxdW = 0.0
+            Layer.maxdB = 0.0
 
 time_elapsed = datetime.now() - start_time
 print("[INFO]  Train finished!\t", datetime.now(), "\t Run time: ", time_elapsed)
