@@ -7,38 +7,36 @@ import plotext as plt
 import sys
 
 x, y = [], []
-
-# Set fixed plot size
-plot_width = 60
 plot_height = 20
-plt.plotsize(plt.terminal_width(), plot_height)
-plt.title("In-Place Terminal Plot")
-plt.ylim(0, 12)
-
-# Reserve lines: +5 is padding for title/axes
-lines_to_clear = plot_height
 
 
 def PLOT_ACCURACY(accuracy_score):
-    global x, y
-    x.append(len(x) + 1)  # Use len(x) + 1 to get the next epoch number
-    y.append(accuracy_score)
+    global x, y, plot_height
+    plt.plotsize(plt.terminal_width(), plot_height)
+    plt.title("Accuracy-Score")
 
+    x.append(len(x) + 1)  # Use len(x) + 1 to get the next epoch number
+    y.append(accuracy_score * 100)
+    # print(x, y)
     plt.clear_data()
     plt.plot(x, y, marker="braille", color="red")
     for j in range(len(x)):
-        plt.text(f"{y[j]:.2f}", x=x[j], y=y[j] + 1, alignment="right", color="blue")
+        plt.text(
+            f"{y[j]:.2f}",
+            x=x[j],
+            y=y[j] + ((j + 1) % 2) * 4 - 2,
+            alignment="right",
+            color="blue",
+        )
     # plt.scatter(x, y, marker="braille", color="red")
 
-    # plt.text(f"{y[-1]:.2f}", x=x[-1], y=y[-1], alignment="right", color="blue")
-    plt.ylim(0, 100)
-    plt.xlim(min(y), 100)
-    plt.xlabel("epochs")
-    plt.ylabel("accuracy-score")
+    plt.ylim(min(y), 100)
+    plt.xlim(0, len(x) + 1)
+    plt.xlabel("Epochs")
     plt.show()
 
     # Move cursor up to overwrite the same area
-    sys.stdout.write(f"\033[{lines_to_clear}A")
+    sys.stdout.write(f"\033[{(plot_height)}A")
     sys.stdout.flush()
 
 
