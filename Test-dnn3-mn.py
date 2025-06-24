@@ -95,8 +95,12 @@ sequential = [
 
 # %%
 
-eval = DRAW.EVALUATE(ts_y, ts_x, sequential, batch_size, outsize=10)
-draw = DRAW.PLOT_ACCURACY(eval())
+
+def eval():
+    return DRAW.EVALUATE(ts_y, ts_x, sequential, batch_size, outsize=10)
+
+
+draw = lambda: DRAW.PLOT_ACCURACY(eval())
 
 # %%
 start_time = datetime.now()
