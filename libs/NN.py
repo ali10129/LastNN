@@ -3,17 +3,22 @@ import cupyx
 
 
 def get_most_free_gpu():
-    import cupy as cp
+    try:
+        import cupy as cp
 
-    max_free = -1
-    best_gpu = 0
-    for i in cp.random.permutation(cp.arange(cp.cuda.runtime.getDeviceCount())):
-        with cp.cuda.Device(i):
-            free_mem, _ = cp.cuda.runtime.memGetInfo()
-            if free_mem > max_free:
-                max_free = free_mem
-                best_gpu = i
-    return best_gpu
+        max_free = -1
+        best_gpu = 0
+        for i in cp.random.permutation(cp.arange(cp.cuda.runtime.getDeviceCount())):
+            with cp.cuda.Device(i):
+                free_mem, _ = cp.cuda.runtime.memGetInfo()
+                if free_mem > max_free:
+                    max_free = free_mem
+                    best_gpu = i
+                print(f"GPU {i}: {free_mem / (1024 ** 3):.4f} GB free")
+        return best_gpu
+    except Exception as e:
+        print("Error in get_most_free_gpu:", e)
+        exit(1)
 
 
 best_gpu = get_most_free_gpu()
