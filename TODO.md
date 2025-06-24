@@ -50,6 +50,8 @@
   - *Weight Normalization* at the end of batch or epoch **does not do anything!!!**
   - changing special case output (`ed1==0` or `ed2==0`) to something else didn't help.
   - [ ] go for gradient checks
+  - [ ] isolate `W -= dW` in `semiAdd`
+    - see which one holds or needs other mantisa --- other than `0x00`
 
 - [x] **adapt `semiMAC8` into `class Conv`**
   - [x] start testing with Conv
