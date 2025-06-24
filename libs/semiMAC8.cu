@@ -20,9 +20,9 @@ __inline__ __device__ __half semiAdd(__half a, __half b)
 
     // Handle special cases
     if (ed1 == 0)
-        return b;
+        return __ushort_as_half(d2 << 8);
     if (ed2 == 0)
-        return a;
+        return __ushort_as_half(d1 << 8);
     if (ed1 == 0x1F || ed2 == 0x1F)
         assert(false);
 
