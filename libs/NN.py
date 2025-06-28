@@ -152,13 +152,14 @@ def init():
             semiHadamardScalar(DimGrid, DimBlock, (data_type(scalar), A, xOut, H, W))
             type_checker(xOut)
 
-    elif method_type in ("semiMAC8"):
+    elif method_type in ("semiMAC8", "semiMAC8++"):
         dtype_map = {
             "semiMAC8": ("FP8+", semiMul.semiMAC8),
+            "semiMAC8++": ("++FP8++", semiMul.semiMAC8__),
         }
 
         dtype_label, code_obj = dtype_map[method_type]
-        print(f"\n********* {RED}semiMAC8{RESET} METHOD ({dtype_label}) *******\n")
+        print(f"\n********* {RED}{method_type}{RESET} METHOD ({dtype_label}) *******\n")
 
         kers = [
             "semiMAC",

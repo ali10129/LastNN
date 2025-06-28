@@ -9,3 +9,6 @@ with open("./libs/semiMul8.cu", "r") as cuda_file:
 
 with open("./libs/semiMAC8.cu", "r") as cuda_file:
     semiMAC8 = cuda_file.read()
+
+with open("./libs/semiMAC8++.cu", "r") as cuda_file:
+    semiMAC8__ = cuda_file.read()
