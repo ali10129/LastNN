@@ -23,10 +23,11 @@ finally:
 
 import libs.semiMul as semiMul
 
-__nvcc_options = ()
+TILE_DIM = 32
+__nvcc_options = (f"-DTILE_DIM={TILE_DIM}",)
 rng = cp.random.default_rng(1)
 
-TILE_DIM = 16  # need to be changed in *.cu files as well
+
 ITALIC = "\033[3m"
 RED = "\033[31m"
 RESET = "\033[0m"

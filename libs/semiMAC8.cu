@@ -1,7 +1,6 @@
 #include <cuda_runtime.h>
 #include <cuda_fp16.h>
 
-#define TILE_DIM 16
 // #define MASK_HALF(x) __ushort_as_half(__half_as_ushort(x) & 0xff00u)
 // #define MASK_HALF0(x) __ushort_as_half(__half_as_ushort(x) & 0xffc0u)
 // #define my__hadd00(a, b) MASK_HALF(__hadd(MASK_HALF(a), MASK_HALF(b)))

@@ -1,6 +1,5 @@
 #include <cuda_runtime.h>
 #include <cuda_fp16.h>
-#define TILE_DIM 16
 
 __inline__ __device__ __half semiMul(__half a, __half b)
 {
