@@ -23,7 +23,7 @@ finally:
 
 import libs.semiMul as semiMul
 
-TILE_DIM = 16
+TILE_DIM = 32
 __nvcc_options = (f"-DTILE_DIM={TILE_DIM}",)
 rng = cp.random.default_rng(1)
 
