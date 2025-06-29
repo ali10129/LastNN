@@ -49,6 +49,8 @@ __inline__ __device__ __half semiAdd(__half a, __half b)
             d3 -= 2;
         else if (diff == 2)
             d3 -= 1;
+        else if (diff < 5 && ((ed1) > 18))
+            d3 -= 1;
     }
     return __ushort_as_half(d3 << 8);
 }

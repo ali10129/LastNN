@@ -51,8 +51,8 @@ NN.method_type = args.M
 # NN.method_type = "semiMul32"
 # NN.method_type = "semiMul16"
 # NN.method_type = "semiMul8"
-# NN.method_type = "semiMAC8"
-NN.method_type = "semiMAC8++"
+NN.method_type = "semiMAC8"
+# NN.method_type = "semiMAC8++"
 
 if NN.method_type in ("normal32", "semiMul32"):
     NN.data_type = cp.float32
