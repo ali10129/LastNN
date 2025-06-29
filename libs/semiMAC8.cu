@@ -1,10 +1,11 @@
 #include <cuda_runtime.h>
 #include <cuda_fp16.h>
 
-#define TILE_DIM 16
 // #define MASK_HALF(x) __ushort_as_half(__half_as_ushort(x) & 0xff00u)
+// #define MASK_HALF0(x) __ushort_as_half(__half_as_ushort(x) & 0xffc0u)
 // #define my__hadd00(a, b) MASK_HALF(__hadd(MASK_HALF(a), MASK_HALF(b)))
 // #define my__hadd(a, b) __hadd(a, b)
+// #define my__hadd(a, b) MASK_HALF0(__hadd(MASK_HALF0(a), MASK_HALF(b)))
 #define my__hadd00(a, b) semiAdd(a, b)
 #define my__hadd(a, b) semiAdd(a, b)
 
@@ -20,14 +21,14 @@ __inline__ __device__ __half semiAdd(__half a, __half b)
 
     // Handle special cases
     if (ed1 == 0)
-        return b;
+        return __ushort_as_half(d2 << 8);
     if (ed2 == 0)
-        return a;
+        return __ushort_as_half(d1 << 8);
     if (ed1 == 0x1F || ed2 == 0x1F)
         assert(false);
 
     signed char diff = ed1 - ed2;
-    unsigned char d3 = (diff < 0) ? d2 : d1;
+    unsigned char d3 = (diff >= 0) ? d1 : d2;
     diff = abs(diff);
 
     // Apply semi-add logic
@@ -43,10 +44,12 @@ __inline__ __device__ __half semiAdd(__half a, __half b)
     else
     {
         if (diff == 0)
-            d3 &= 0x87u;
+            d3 &= 0x84u;
         else if (diff == 1)
             d3 -= 2;
         else if (diff == 2)
+            d3 -= 1;
+        else if (diff < 5 && ((ed1) > 18))
             d3 -= 1;
     }
     return __ushort_as_half(d3 << 8);
@@ -140,10 +143,10 @@ __inline__ __device__ __half semiMul(__half a, __half b)
         d3 = 0;
     else if (overflow)
     {
-        d3 = ((d1 ^ d2) | (31u << 10)) & ((32u + 31u) << 10);
+        d3 = ((d1 ^ d2) | (0x7c00u)) & (0xfc00u); // +- inf
     }
     else
-        d3 = (d1 + d2) - (15 << 10);
+        d3 = (d1 + d2) + ((32u + 15u + 2u) << 10); // - (15<<10)
 
     return __ushort_as_half(d3 & 0xff00);
 }

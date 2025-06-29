@@ -16,12 +16,13 @@ parser.add_argument(
         "semiMul16",
         "semiMul8",
         "semiMAC8",
+        "semiMAC8++",
     ],
     default="normal32",
     help="method type",
 )
 parser.add_argument(
-    "-B", type=int, metavar="BatchSize", default=128, help="Batch size, default is 10"
+    "-B", type=int, metavar="BatchSize", default=256, help="Batch size, default is 10"
 )
 parser.add_argument(
     "-E", type=int, metavar="EpochSize", default=30, help="Epoch size, default is 30"
@@ -51,10 +52,11 @@ NN.method_type = args.M
 # NN.method_type = "semiMul16"
 # NN.method_type = "semiMul8"
 NN.method_type = "semiMAC8"
+# NN.method_type = "semiMAC8++"
 
 if NN.method_type in ("normal32", "semiMul32"):
     NN.data_type = cp.float32
-elif NN.method_type in ("normal16", "semiMul16", "semiMul8", "semiMAC8"):
+elif NN.method_type in ("normal16", "semiMul16", "semiMul8", "semiMAC8", "semiMAC8++"):
     NN.data_type = cp.float16
 else:
     raise RuntimeError("> Only 16 or 32 bit floating point is supported by cupy")

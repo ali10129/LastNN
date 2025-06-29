@@ -2,31 +2,32 @@ import cupy as cp
 import cupyx
 
 
-def get_most_free_gpu():
-    import cupy as cp
-
+try:
     max_free = -1
-    best_gpu = 0
+    best_gpu = None
     for i in cp.random.permutation(cp.arange(cp.cuda.runtime.getDeviceCount())):
         with cp.cuda.Device(i):
             free_mem, _ = cp.cuda.runtime.memGetInfo()
             if free_mem > max_free:
                 max_free = free_mem
                 best_gpu = i
-    return best_gpu
-
-
-best_gpu = get_most_free_gpu()
-cp.cuda.Device(best_gpu).use()
-print(f"Using GPU {best_gpu}")
+            print(f"GPU {i}: {free_mem / (1024 ** 3):.4f} GB free")
+except Exception as e:
+    print("Error in get_most_free_gpu:", e)
+finally:
+    if best_gpu is None:
+        raise RuntimeError("No available GPU found.")
+    cp.cuda.Device(best_gpu).use()
+    print(f"Using GPU {best_gpu}")
 
 
 import libs.semiMul as semiMul
 
-__nvcc_options = ()
+TILE_DIM = 32
+__nvcc_options = (f"-DTILE_DIM={TILE_DIM}",)
 rng = cp.random.default_rng(1)
 
-TILE_DIM = 16  # need to be changed in *.cu files as well
+
 ITALIC = "\033[3m"
 RED = "\033[31m"
 RESET = "\033[0m"
@@ -151,13 +152,14 @@ def init():
             semiHadamardScalar(DimGrid, DimBlock, (data_type(scalar), A, xOut, H, W))
             type_checker(xOut)
 
-    elif method_type in ("semiMAC8"):
+    elif method_type in ("semiMAC8", "semiMAC8++"):
         dtype_map = {
             "semiMAC8": ("FP8+", semiMul.semiMAC8),
+            "semiMAC8++": ("++FP8++", semiMul.semiMAC8__),
         }
 
         dtype_label, code_obj = dtype_map[method_type]
-        print(f"\n********* {RED}semiMAC8{RESET} METHOD ({dtype_label}) *******\n")
+        print(f"\n********* {RED}{method_type}{RESET} METHOD ({dtype_label}) *******\n")
 
         kers = [
             "semiMAC",

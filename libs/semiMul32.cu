@@ -1,5 +1,4 @@
 #include <cuda_runtime.h>
-#define TILE_DIM 16
 
 __inline__ __device__ float semiMul(float a, float b)
 {

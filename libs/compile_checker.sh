@@ -8,6 +8,7 @@ for file in *.cu; do
 		-arch=sm_75 \
 		-std=c++14 \
 		-lineinfo \
+		-DTILE_DIM=32 \
 		-o /dev/null
 
 	if [ $? -ne 0 ]; then
