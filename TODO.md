@@ -53,6 +53,9 @@
   - [ ] isolate `W -= dW` in `semiAdd`
     - see which one holds or needs other mantisa --- other than `0x00`
 
+  - [ ] check this interesting method!
+    - see why `TILE_DIM` affects it
+
 - [x] **adapt `semiMAC8` into `class Conv`**
   - [x] start testing with Conv
     - It does not look promising, specially with ReLU activation function
