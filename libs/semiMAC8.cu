@@ -213,13 +213,23 @@ __global__ void semiMAC(__half *A, __half *B, __half *C, int m, int k, int n)
             "so  __hadd is not properly defined for your gpu! "
             "Please use another gpu architecture\n\n");
 
-        register __half elementC = 0;
+        register __half elementCp = 0;
+        register __half elementCq = 0;
 #pragma unroll
         for (int i = 0; i < TILE_DIM; i++)
         {
-            elementC = my__hadd00(elementC, semiMul(ATile[thrY][i], BTile[i][thrX]));
+            register __half tmp = semiMul(ATile[thrY][i], BTile[i][thrX]);
+            if (__hge(tmp, 0))
+            {
+                elementCp = my__hadd00(elementCp, tmp);
+            }
+            else
+            {
+                elementCq = my__hadd00(elementCq, tmp);
+            }
         }
-        elementCa = my__hadd00(elementCa, elementC);
+        elementCa = my__hadd00(elementCa, elementCp);
+        elementCa = my__hadd00(elementCa, elementCq);
         __syncthreads();
     }
 
