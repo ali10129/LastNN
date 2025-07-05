@@ -56,6 +56,11 @@
   - [ ] check this interesting method!
     - see why `TILE_DIM` affects it
 
+  - I tried to separate **partial positives and negatives sum**:  
+      But it didn't turn out well.  
+      Maybe because at the end average becomes 0.  
+      The only way it worked to just add these partials to *total* value directly, not together then *total*.
+
 - [x] **adapt `semiMAC8` into `class Conv`**
   - [x] start testing with Conv
     - It does not look promising, specially with ReLU activation function
