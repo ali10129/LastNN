@@ -16,7 +16,7 @@
 		"--gpus",
 		"all"
 	],
-	"shutdownAction": "none",
+	// "shutdownAction": "none",
 	"customizations": {
 		"vscode": {
 			"extensions": [
