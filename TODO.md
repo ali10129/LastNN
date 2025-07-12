@@ -55,6 +55,7 @@
 
   - [ ] check this interesting method!
     - see why `TILE_DIM` affects it
+    - try to see if it works with other batch sizes and learning rates
 
   - I tried to separate **partial positives and negatives sum**:  
       But it didn't turn out well.  
