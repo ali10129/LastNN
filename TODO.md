@@ -61,6 +61,12 @@
       Maybe because at the end average becomes 0.  
       The only way it worked to just add these partials to *total* value directly, not together then *total*.
 
+  - I tried add non-changing sums to separate register and accumulate at later:
+    - inside the loop it worked not so well
+    - outside the loop for later accumulation it didn't work
+
+  - [ ] Implement most precise `semiAdd`
+
 - [x] **adapt `semiMAC8` into `class Conv`**
   - [x] start testing with Conv
     - It does not look promising, specially with ReLU activation function
