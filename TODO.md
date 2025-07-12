@@ -65,7 +65,12 @@
     - inside the loop it worked not so well
     - outside the loop for later accumulation it didn't work
 
-  - [ ] Implement most precise `semiAdd`
+  - [x] ~~Implement most precise `semiAdd`:~~  
+      didn't do that much
+
+  - [ ] I separated `semiAdd` and `semiAdd00` definiton and realized:  
+      `diff<5 ...` is matter for `semiAdd00` not `W-=dW`
+    - [ ] check when separating for dot product and others
 
 - [x] **adapt `semiMAC8` into `class Conv`**
   - [x] start testing with Conv
