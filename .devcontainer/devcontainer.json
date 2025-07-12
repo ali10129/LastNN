@@ -16,7 +16,7 @@
 		"--gpus",
 		"all"
 	],
-	"shutdownAction": "none",
+	// "shutdownAction": "none",
 	"customizations": {
 		"vscode": {
 			"extensions": [
@@ -31,7 +31,8 @@
 				"ms-toolsai.jupyter",
 				"ms-vscode.cpptools-extension-pack",
 				"GitHub.copilot",
-				"DavidAnson.vscode-markdownlint"
+				"DavidAnson.vscode-markdownlint",
+				"bierner.github-markdown-preview"
 			]
 		}
 	},
