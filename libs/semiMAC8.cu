@@ -6,10 +6,10 @@
 // #define my__hadd00(a, b) MASK_HALF(__hadd(MASK_HALF(a), MASK_HALF(b)))
 // #define my__hadd(a, b) __hadd(a, b)
 // #define my__hadd(a, b) MASK_HALF0(__hadd(MASK_HALF0(a), MASK_HALF(b)))
-#define my__hadd00(a, b) semiAdd(a, b)
+#define my__hadd00(a, b) semiAdd00(a, b)
 #define my__hadd(a, b) semiAdd(a, b)
 
-__inline__ __device__ __half semiAdd(__half a, __half b)
+__inline__ __device__ __half semiAdd00(__half a, __half b)
 {
     const unsigned char d1 = (__half_as_ushort(a) >> 8) & 0xff;
     const unsigned char d2 = (__half_as_ushort(b) >> 8) & 0xff;
@@ -51,6 +51,51 @@ __inline__ __device__ __half semiAdd(__half a, __half b)
             d3 -= 1;
         else if (diff < 5 && ((ed1) > 18))
             d3 -= 1;
+    }
+    return __ushort_as_half(d3 << 8);
+}
+__inline__ __device__ __half semiAdd(__half a, __half b)
+{
+    const unsigned char d1 = (__half_as_ushort(a) >> 8) & 0xff;
+    const unsigned char d2 = (__half_as_ushort(b) >> 8) & 0xff;
+
+    const char ed1 = (d1 >> 2) & 0x1F;
+    const char ed2 = (d2 >> 2) & 0x1F;
+
+    const bool oppositeSigns = ((d1 ^ d2) & 0x80u) != 0;
+
+    // Handle special cases
+    if (ed1 == 0)
+        return __ushort_as_half(d2 << 8);
+    if (ed2 == 0)
+        return __ushort_as_half(d1 << 8);
+    if (ed1 == 0x1F || ed2 == 0x1F)
+        assert(false);
+
+    signed char diff = ed1 - ed2;
+    unsigned char d3 = (diff >= 0) ? d1 : d2;
+    diff = abs(diff);
+
+    // Apply semi-add logic
+    if (!oppositeSigns)
+    {
+        if (diff == 0)
+            d3 += 4;
+        else if (diff == 1)
+            d3 += 2;
+        else if (diff == 2)
+            d3 += 1;
+    }
+    else
+    {
+        if (diff == 0)
+            d3 &= 0x84u;
+        else if (diff == 1)
+            d3 -= 2;
+        else if (diff == 2)
+            d3 -= 1;
+        // else if (diff < 5 && ((ed1) > 18))
+        //     d3 -= 1;
     }
     return __ushort_as_half(d3 << 8);
 }
