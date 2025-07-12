@@ -6,7 +6,7 @@
 // #define my__hadd00(a, b) MASK_HALF(__hadd(MASK_HALF(a), MASK_HALF(b)))
 // #define my__hadd(a, b) __hadd(a, b)
 // #define my__hadd(a, b) MASK_HALF0(__hadd(MASK_HALF0(a), MASK_HALF(b)))
-#define my__hadd00(a, b) semiAdd00(a, b)
+#define my__hadd00(a, b) semiAdd(a, b)
 #define my__hadd(a, b) semiAdd(a, b)
 
 __inline__ __device__ __half semiAdd00(__half a, __half b)
