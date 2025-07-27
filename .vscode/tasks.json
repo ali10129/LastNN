@@ -6,7 +6,7 @@
             "type": "shell",
             "command": "/bin/python3",
             "args": [
-                "/workspaces/LastNN/Test-dnn3-mn.py"
+                "/workspaces/LastNN/Test-dnn1-mn.py"
             ],
             "group": {
                 "kind": "build",
