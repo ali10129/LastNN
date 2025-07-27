@@ -1,15 +1,8 @@
 #include <cuda_runtime.h>
 #include <cuda_fp16.h>
 
-// #define MASK_HALF00(x) __ushort_as_half(__half_as_ushort(x) & 0xff00u)
-// #define MASK_HALF(x) __ushort_as_half(__half_as_ushort(x) & 0xffffu)
-// #define my__hadd00(a, b) MASK_HALF00(__hadd(MASK_HALF00(a), MASK_HALF00(b)))
-// #define my__hadd(a, b) MASK_HALF00(__hadd(MASK_HALF00(a), MASK_HALF00(b)))
 #define my__hadd00(a, b) semiAdd(a, b)
 #define my__hadd(a, b) semiAdd(a, b)
-
-// #define my_hmul(a, b) __hmul(a, b)
-#define my_hmul(a, b) semiMul(a, b)
 
 __inline__ __device__ __half semiAdd(__half a, __half b)
 {
@@ -175,7 +168,6 @@ __global__ void semiHadamard(__half *A, __half *B, __half *C, int H, int W)
     }
 }
 ///////////////////////////////////////////////////////////////////////////////
-#define MyVar (16u)
 __global__ void semiMAC(__half *A, __half *B, __half *C, int m, int k, int n)
 {
     int row = (blockIdx.y * blockDim.y) + threadIdx.y;
@@ -186,7 +178,6 @@ __global__ void semiMAC(__half *A, __half *B, __half *C, int m, int k, int n)
 
     // to accumulate partial values of each element in C
     __half elementCa = 0;
-    __half elarr[MyVar] = {0};
     for (int t = 0; t < (((k - 1) / TILE_DIM) + 1); t++)
     {
         // Create 2 tiles for matrix A and B at the shared memory
@@ -219,38 +210,16 @@ __global__ void semiMAC(__half *A, __half *B, __half *C, int m, int k, int n)
 #pragma unroll
         for (int i = 0; i < TILE_DIM; i++)
         {
-            elementC = my__hadd00(elementC, my_hmul(ATile[thrY][i], BTile[i][thrX]));
-            // elarr[t % 8] = my__hadd00(elarr[t % 8], my_hmul(ATile[thrY][i], BTile[i][thrX]));
+            elementC = my__hadd00(elementC, semiMul(ATile[thrY][i], BTile[i][thrX]));
         }
-        // elementCa = my__hadd00(elementCa, elementC);
-        elarr[t % MyVar] = my__hadd00(elarr[t % MyVar], elementC);
+        elementCa = my__hadd00(elementCa, elementC);
         __syncthreads();
     }
-
-    elarr[0] = my__hadd00(elarr[0], elarr[8]);
-    elarr[1] = my__hadd00(elarr[1], elarr[9]);
-    elarr[2] = my__hadd00(elarr[2], elarr[10]);
-    elarr[3] = my__hadd00(elarr[3], elarr[11]);
-    elarr[4] = my__hadd00(elarr[4], elarr[12]);
-    elarr[5] = my__hadd00(elarr[5], elarr[13]);
-    elarr[6] = my__hadd00(elarr[6], elarr[14]);
-    elarr[7] = my__hadd00(elarr[7], elarr[15]);
-    //
-    elarr[0] = my__hadd00(elarr[0], elarr[4]);
-    elarr[1] = my__hadd00(elarr[1], elarr[5]);
-    elarr[2] = my__hadd00(elarr[2], elarr[6]);
-    elarr[3] = my__hadd00(elarr[3], elarr[7]);
-    //
-    elarr[0] = my__hadd00(elarr[0], elarr[2]);
-    elarr[1] = my__hadd00(elarr[1], elarr[3]);
-    //
-    elarr[0] = my__hadd00(elarr[0], elarr[1]);
 
     // copy final element value to the C matrix
     if ((row < m) && (col < n))
     {
-        // C[(row * n) + col] = elementCa;
-        C[(row * n) + col] = elarr[0];
+        C[(row * n) + col] = elementCa;
     }
 }
 #undef my__hadd
