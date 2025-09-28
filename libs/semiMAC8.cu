@@ -4,9 +4,9 @@
 #define MASK_HALF00(x) __ushort_as_half(__half_as_ushort(x) & 0xff00u)
 #define MASK_HALF(x) __ushort_as_half(__half_as_ushort(x) & 0xffffu)
 // #define my__hadd00(a, b) MASK_HALF00(__hadd(MASK_HALF00(a), MASK_HALF00(b)))
-#define my__hadd(a, b) MASK_HALF(__hadd(MASK_HALF(a), MASK_HALF00(b)))
+// #define my__hadd(a, b) MASK_HALF(__hadd(MASK_HALF(a), MASK_HALF00(b)))
 #define my__hadd00(a, b) semiAdd(a, b)
-// #define my__hadd(a, b) semiAdd(a, b)
+#define my__hadd(a, b) semiAdd(a, b)
 
 __inline__ __device__ __half semiAdd(__half a, __half b)
 {
