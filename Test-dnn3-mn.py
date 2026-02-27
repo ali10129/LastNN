@@ -85,11 +85,11 @@ l2_size = 300
 
 # %%
 sequential = [
-    NN.Linear(batch_size, 784, l1_size),
+    NN.Linear(batch_size, 784, l1_size, lr=lr),
     NN.Sigmoid(batch_size, l1_size),
-    NN.Linear(batch_size, l1_size, l2_size),
+    NN.Linear(batch_size, l1_size, l2_size, lr=lr),
     NN.Sigmoid(batch_size, l2_size),
-    NN.Linear(batch_size, l2_size, 10),
+    NN.Linear(batch_size, l2_size, 10, lr=lr),
     # NN.Sigmoid(batch_size, 10),
 ]
 

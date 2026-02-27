@@ -2,11 +2,31 @@
     "version": "2.0.0",
     "tasks": [
         {
-            "label": "Run dnn",
+            "label": "Run dnn1",
             "type": "shell",
             "command": "/bin/python3",
             "args": [
                 "/workspaces/LastNN/Test-dnn1-mn.py"
+            ],
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "presentation": {
+                "panel": "new",
+                "reveal": "always"
+            },
+            "runOptions": {
+                "instanceLimit": 10,
+                "reevaluateOnRerun": true,
+            }
+        },
+        {
+            "label": "Run dnn3",
+            "type": "shell",
+            "command": "/bin/python3",
+            "args": [
+                "/workspaces/LastNN/Test-dnn3-mn.py"
             ],
             "group": {
                 "kind": "build",

@@ -306,12 +306,13 @@ def col2im_indices(cols, x_shape, field_height=3, field_width=3, padding=1, stri
 
 
 class Linear:
-    def __init__(self, BatchSize: int, InputSize: int, OutputSize: int):
+    def __init__(self, BatchSize: int, InputSize: int, OutputSize: int, lr=0.001):
         """
         X or A (BatchSize x InputSize)
         W (InputSize x OutputSize)
         Y (BatchSize x OutputSize)
         """
+        self.lr = lr
         self.BatchSize = BatchSize
         self.InputSize = InputSize
         self.OutputSize = OutputSize
@@ -335,15 +336,22 @@ class Linear:
 
     def Backward(self, dOut):
         iDOTmm(self.X.T.copy(), dOut, self.dW)
-        iDOTmm(dOut, self.W.T.copy(), self.dX)
         self.dB.fill(0)  # clearing dB
         iReduceM(self.dB, dOut)
+
+        iHADsm(data_type(-self.lr), self.dW, self.dW)
+        # iHADsm(data_type(-self.lr), self.dB, self.dB)
+        iAddM(self.W, self.dW)
+        # iReduceM(self.B, self.dB)
+
+        iDOTmm(dOut, self.W.T.copy(), self.dX)
         return self.dX
 
     def Update(self, lr=0.001):
-        iHADsm(data_type(-lr), self.dW, self.dW)
+        # pass
+        # iHADsm(data_type(-lr), self.dW, self.dW)
         iHADsm(data_type(-lr), self.dB, self.dB)
-        iAddM(self.W, self.dW)
+        # iAddM(self.W, self.dW)
         iReduceM(self.B, self.dB)
 
 
